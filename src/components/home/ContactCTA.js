@@ -38,11 +38,11 @@ export default function ContactCTA({ settings }) {
                   {settings?.phone || '+91 8076480188'}
                 </a>
                 <a
-                  href={`mailto:${settings?.email || 'info@growhys.in'}`}
+                  href={`mailto:${settings?.email || 'info@growhysinnovations.com'}`}
                   className="inline-flex items-center gap-2 hover:text-white"
                 >
                   <Mail className="h-4 w-4 text-[#FF9F1C]" />
-                  {settings?.email || 'info@growhys.in'}
+                  {settings?.email || 'info@growhysinnovations.com'}
                 </a>
               </div>
             </div>

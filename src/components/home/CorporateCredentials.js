@@ -47,7 +47,7 @@ export default function CorporateCredentials({ settings }) {
     },
     {
       label: 'Official Contact',
-      value: `${settings?.phone || '+91 8076480188'} • ${settings?.email || 'info@growhys.in'}`,
+      value: `${settings?.phone || '+91 8076480188'} • ${settings?.email || 'info@growhysinnovations.com'}`,
       icon: Phone,
       mono: false,
     },
@@ -110,8 +110,8 @@ export default function CorporateCredentials({ settings }) {
           <span className="inline-flex items-center gap-1.5">
             <Mail className="h-3.5 w-3.5" />
             For official corporate verification requests, contact{' '}
-            <a href={`mailto:${settings?.email || 'info@growhys.in'}`} className="font-semibold text-[#0052FF] hover:underline">
-              {settings?.email || 'info@growhys.in'}
+            <a href={`mailto:${settings?.email || 'info@growhysinnovations.com'}`} className="font-semibold text-[#0052FF] hover:underline">
+              {settings?.email || 'info@growhysinnovations.com'}
             </a>
             .
           </span>

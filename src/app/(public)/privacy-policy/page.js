@@ -40,7 +40,7 @@ export default function PrivacyPolicyPage() {
             <h2 className="text-lg font-bold text-[#0B1224]">5. Contact</h2>
             <p className="mt-2">
               For privacy questions or data removal requests, email{' '}
-              <a href="mailto:info@growhys.in" className="text-[#0052FF] font-semibold">info@growhys.in</a>{' '}
+              <a href="mailto:info@growhysinnovations.com" className="text-[#0052FF] font-semibold">info@growhysinnovations.com</a>{' '}
               or call +91 8076480188.
             </p>
           </section>

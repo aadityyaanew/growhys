@@ -14,7 +14,7 @@ for (const file of ['.env.local', '.env']) {
       const idx = trimmed.indexOf('=');
       if (idx === -1) continue;
       const key = trimmed.slice(0, idx).trim();
-      const val = trimmed.slice(idx + 1).trim();
+      const val = trimmed.slice(idx + 1).trim().replace(/^(['"])(.*)\1$/, '$2');
       if (!process.env[key]) process.env[key] = val;
     }
   }
@@ -29,17 +29,17 @@ async function main() {
     port: Number(process.env.DB_PORT || 3306),
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
+    database: DB_NAME,
     multipleStatements: true,
   });
 
-  // 1. Run schema.sql
+  // 1. Run schema.sql (strip CREATE DATABASE / USE for managed/shared MySQL hosts like Hostinger)
   const schemaPath = path.join(process.cwd(), 'database', 'schema.sql');
-  let schemaSql = fs.readFileSync(schemaPath, 'utf8');
-  if (DB_NAME !== 'growhys_db') {
-    schemaSql = schemaSql.replace(/growhys_db/g, DB_NAME);
-  }
+  const schemaSql = fs
+    .readFileSync(schemaPath, 'utf8')
+    .replace(/CREATE DATABASE[\s\S]*?;/gi, '')
+    .replace(/USE\s+`?[^;`]+`?\s*;/gi, '');
   await conn.query(schemaSql);
-  await conn.changeUser({ database: DB_NAME });
   console.log(`Schema ensured for database "${DB_NAME}".`);
 
   // 2. Seed initial Super Admin
@@ -78,7 +78,7 @@ async function main() {
     ['msme_number', '', 'corporate'],
     ['managing_director', 'Sanjeev Kumar', 'corporate'],
     ['phone', '+91 8076480188', 'contact'],
-    ['email', 'info@growhys.in', 'contact'],
+    ['email', 'info@growhysinnovations.com', 'contact'],
     ['headquarters', '19th Floor, A-1915A, Tower-A, Spectrum Metro Mall, Sector 75, Gardenia Gateway, Gautambuddha Nagar, Uttar Pradesh - 201316, India', 'contact'],
     ['tagline', 'Education | Technology | Skills | Career Development', 'branding'],
     ['logo_url', '/images/growhys-logo.jpg', 'branding'],
@@ -258,7 +258,7 @@ async function main() {
         'Managing Director',
         'Sanjeev Kumar leads Growhys Innovations Private Limited as Managing Director, guiding the organization’s vision to build an integrated ecosystem across online education, student counseling, digital outreach, and industry-ready skill development.',
         'Sustainable growth in education comes from placing learner clarity and real employability at the center of every partnership and platform we build.',
-        'info@growhys.in',
+        'info@growhysinnovations.com',
       ]
     );
   }

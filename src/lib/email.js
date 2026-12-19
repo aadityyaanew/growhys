@@ -6,7 +6,7 @@ function getResendClient() {
 }
 
 const FROM_EMAIL = () => process.env.RESEND_FROM_EMAIL || 'Growhys Innovations <noreply@growhys.in>';
-const ADMIN_EMAIL = () => process.env.ADMIN_NOTIFICATION_EMAIL || 'info@growhys.in';
+const ADMIN_EMAIL = () => process.env.ADMIN_NOTIFICATION_EMAIL || 'info@growhysinnovations.com';
 
 async function sendEmail({ to, subject, html }) {
   const resend = getResendClient();
@@ -114,7 +114,7 @@ export async function notifyNewApplication(application) {
         <p style="font-size:13px;color:#64748B;margin-top:24px;">
           Warm regards,<br/>
           <strong>Growhys Innovations Private Limited</strong><br/>
-          info@growhys.in | +91 8076480188
+          info@growhysinnovations.com | +91 8076480188
         </p>
       </div>
     </div>

@@ -11,7 +11,7 @@ export const COMPANY_DEFAULTS = {
   msme_number: '', // Confidential unless explicitly added by admin
   managing_director: 'Sanjeev Kumar',
   phone: '+91 8076480188',
-  email: 'info@growhys.in',
+  email: 'info@growhysinnovations.com',
   tagline: 'Education | Technology | Skills | Career Development',
   headquarters:
     '19th Floor, A-1915A, Tower-A, Spectrum Metro Mall, Sector 75, Gardenia Gateway, Gautambuddha Nagar, Uttar Pradesh - 201316, India',
@@ -358,7 +358,7 @@ export const DEFAULT_LEADERSHIP = [
     philosophy:
       'Sustainable growth in education comes from placing learner clarity and real employability at the center of every partnership and platform we build.',
     linkedin_url: '',
-    email: 'info@growhys.in',
+    email: 'info@growhysinnovations.com',
     is_published: 1,
     sort_order: 1,
   },

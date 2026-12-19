@@ -40,7 +40,7 @@ export default function TermsPage() {
             <h2 className="text-lg font-bold text-[#0B1224]">5. Contact</h2>
             <p className="mt-2">
               For legal or corporate inquiries, please reach out to{' '}
-              <a href="mailto:info@growhys.in" className="text-[#0052FF] font-semibold">info@growhys.in</a>.
+              <a href="mailto:info@growhysinnovations.com" className="text-[#0052FF] font-semibold">info@growhysinnovations.com</a>.
             </p>
           </section>
         </div>

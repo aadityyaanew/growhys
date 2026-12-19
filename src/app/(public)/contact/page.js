@@ -50,13 +50,13 @@ export default async function ContactPage({ searchParams }) {
                     </div>
                   </a>
                   <a
-                    href={`mailto:${settings.email || 'info@growhys.in'}`}
+                    href={`mailto:${settings.email || 'info@growhysinnovations.com'}`}
                     className="flex items-start gap-3 text-slate-200 hover:text-white"
                   >
                     <Mail className="h-4 w-4 text-[#E11D8F] mt-0.5 shrink-0" />
                     <div>
                       <div className="text-[11px] uppercase tracking-wider text-slate-400">Official Email</div>
-                      <div className="font-semibold">{settings.email || 'info@growhys.in'}</div>
+                      <div className="font-semibold">{settings.email || 'info@growhysinnovations.com'}</div>
                     </div>
                   </a>
                   <div className="flex items-start gap-3 text-slate-300">

@@ -55,11 +55,11 @@ export default function Footer({ settings, brands = [] }) {
                 {settings?.phone || '+91 8076480188'}
               </a>
               <a
-                href={`mailto:${settings?.email || 'info@growhys.in'}`}
+                href={`mailto:${settings?.email || 'info@growhysinnovations.com'}`}
                 className="flex items-center gap-2.5 text-slate-300 hover:text-white transition-colors"
               >
                 <Mail className="h-4 w-4 text-[#E11D8F]" />
-                {settings?.email || 'info@growhys.in'}
+                {settings?.email || 'info@growhysinnovations.com'}
               </a>
               <div className="flex items-start gap-2.5 text-slate-400">
                 <MapPin className="h-4 w-4 text-[#FF9F1C] shrink-0 mt-0.5" />

@@ -1,0 +1,113 @@
+import { NextResponse } from 'next/server';
+import { query } from '@/lib/db';
+import { getCurrentPortalUser, hasPortalPermission } from '@/lib/portal/auth';
+import { logPortalAudit } from '@/lib/portal/audit';
+import { safeJsonParse, generateReferenceNumber } from '@/lib/utils';
+
+export async function GET(request) {
+  const user = await getCurrentPortalUser();
+  if (!user || !hasPortalPermission(user, 'documents')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+  const { searchParams } = new URL(request.url);
+  const type = searchParams.get('type');
+  const brand = searchParams.get('brand');
+
+  try {
+    const cond = ['1=1'];
+    const params = [];
+    if (type && type !== 'all') { cond.push('d.document_type = ?'); params.push(type); }
+    if (brand && brand !== 'all') { cond.push('d.assigned_brand = ?'); params.push(brand); }
+
+    const rows = await query(
+      `SELECT d.*, e.employee_code, e.full_name, e.designation, e.department
+       FROM portal_hr_documents d
+       JOIN portal_employees e ON e.id = d.employee_id
+       WHERE ${cond.join(' AND ')}
+       ORDER BY d.created_at DESC`,
+      params
+    );
+    return NextResponse.json({
+      documents: rows.map((r) => ({
+        ...r,
+        clauses_json: safeJsonParse(r.clauses_json, []),
+        payload_json: safeJsonParse(r.payload_json, {}),
+      })),
+    });
+  } catch (err) {
+    return NextResponse.json({ error: err?.message }, { status: 500 });
+  }
+}
+
+export async function POST(request) {
+  const user = await getCurrentPortalUser();
+  if (!user || !hasPortalPermission(user, 'documents')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+  try {
+    const b = await request.json();
+    const [emp] = await query('SELECT * FROM portal_employees WHERE id = ?', [Number(b.employee_id)]);
+    if (!emp) return NextResponse.json({ error: 'Employee not found' }, { status: 404 });
+
+    // Enforce authorized signature image before publishing any document/letter
+    let signatureUrl = String(b.signature_url || '').trim();
+    if (!signatureUrl) {
+      const [sigSetting] = await query(
+        "SELECT setting_value FROM portal_settings WHERE setting_key = 'signatory_signature_url' LIMIT 1"
+      );
+      signatureUrl = String(sigSetting?.setting_value || '').trim();
+    }
+    if (!signatureUrl) {
+      return NextResponse.json(
+        { error: 'Please upload the Authorized Signatory signature image before publishing this document.' },
+        { status: 400 }
+      );
+    }
+
+    if (b.save_signature_default && signatureUrl) {
+      await query(
+        `INSERT INTO portal_settings (setting_key, setting_value, category)
+         VALUES ('signatory_signature_url', ?, 'templates')
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
+        [signatureUrl]
+      );
+    }
+
+    const docNum = generateReferenceNumber('GRW-DOC');
+    const clauses = Array.isArray(b.clauses)
+      ? b.clauses
+      : String(b.clauses_text || '').split('\n').map((s) => s.trim()).filter(Boolean);
+
+    const payloadWithSignature = {
+      ...emp,
+      signature_url: signatureUrl,
+    };
+
+    const res = await query(
+      `INSERT INTO portal_hr_documents
+        (document_number, employee_id, document_type, assigned_brand, issue_date, title, payload_json, clauses_json, custom_remarks, signatory_name, signatory_designation, generated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        docNum, emp.id, b.document_type, b.assigned_brand || emp.assigned_brand,
+        b.issue_date || new Date().toISOString().slice(0, 10),
+        b.title || '',
+        JSON.stringify(payloadWithSignature),
+        JSON.stringify(clauses),
+        b.custom_remarks || '',
+        b.signatory_name || 'Sanjeev Kumar',
+        b.signatory_designation || 'Managing Director',
+        user.id,
+      ]
+    );
+
+    await logPortalAudit({
+      user, action: 'GENERATE', module: 'documents',
+      entityType: b.document_type, entityId: docNum,
+      details: `Generated ${b.document_type} for ${emp.full_name} (${emp.employee_code})`,
+    });
+
+    return NextResponse.json({ id: res.insertId, document_number: docNum }, { status: 201 });
+  } catch (err) {
+    return NextResponse.json({ error: err?.message }, { status: 500 });
+  }
+}
