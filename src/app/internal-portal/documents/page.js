@@ -51,6 +51,8 @@ export default function HrDocumentsPage() {
     variable_salary: '',
     deduct_pf: false,
     deduct_esi: false,
+    deduct_pt: false,
+    pt_amount: 200,
     deduct_tds: false,
     tds_percent: 10,
     // Internship Stipend & Duration
@@ -72,6 +74,8 @@ export default function HrDocumentsPage() {
         salary_basis: form.salary_basis,
         deduct_pf: form.deduct_pf,
         deduct_esi: form.deduct_esi,
+        deduct_pt: form.deduct_pt,
+        pt_amount: form.pt_amount,
         deduct_tds: form.deduct_tds,
         tds_percent: form.tds_percent,
       })
@@ -337,7 +341,7 @@ export default function HrDocumentsPage() {
                     checked={Boolean(form.deduct_pf)}
                     onChange={(e) => setForm((p) => ({ ...p, deduct_pf: e.target.checked }))}
                   />
-                  PF (12% of Basic, cap ₹1,800)
+                  PF Deduction
                 </label>
                 <label className="inline-flex items-center gap-1.5 font-medium text-[#0B1224] cursor-pointer">
                   <input
@@ -345,8 +349,29 @@ export default function HrDocumentsPage() {
                     checked={Boolean(form.deduct_esi)}
                     onChange={(e) => setForm((p) => ({ ...p, deduct_esi: e.target.checked }))}
                   />
-                  ESI (0.75% if ≤ ₹21,000/mo)
+                  ESI Deduction
                 </label>
+                <label className="inline-flex items-center gap-1.5 font-medium text-[#0B1224] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.deduct_pt)}
+                    onChange={(e) => setForm((p) => ({ ...p, deduct_pt: e.target.checked }))}
+                  />
+                  Prof. Tax
+                </label>
+                {form.deduct_pt && (
+                  <label className="inline-flex items-center gap-1.5 text-slate-600">
+                    <span>₹/mo</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-xs text-[#0B1224]"
+                      value={form.pt_amount}
+                      onChange={(e) => setForm((p) => ({ ...p, pt_amount: e.target.value }))}
+                    />
+                  </label>
+                )}
                 <label className="inline-flex items-center gap-1.5 font-medium text-[#0B1224] cursor-pointer">
                   <input
                     type="checkbox"

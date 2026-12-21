@@ -46,6 +46,8 @@ export function calculateSalaryBreakdown({
   salary_basis = 'monthly', // 'monthly' | 'annual'
   deduct_pf = false,
   deduct_esi = false,
+  deduct_pt = false,
+  pt_amount = 200,
   deduct_tds = false,
   tds_percent = 10,
 } = {}) {
@@ -53,50 +55,56 @@ export function calculateSalaryBreakdown({
   const fixedMonthly = Math.max(0, Math.round((Number(fixed_salary) || 0) / divisor));
   const variableMonthly = Math.max(0, Math.round((Number(variable_salary) || 0) / divisor));
   const tdsRate = Math.min(100, Math.max(0, Number(tds_percent) || 0));
+  const ptMonthly = deduct_pt ? Math.max(0, Math.round(Number(pt_amount) || 0)) : 0;
 
   // Earnings brackets (always sum exactly to fixedMonthly)
   const basic = Math.round(fixedMonthly * 0.5);
   const hra = Math.round(basic * 0.4); // 20% of fixed
-  const conveyance = Math.min(1600, Math.round(fixedMonthly * 0.1));
-  const medical = Math.min(1250, Math.round(fixedMonthly * 0.05));
-  const special = Math.max(0, fixedMonthly - (basic + hra + conveyance + medical));
+  const ta = Math.min(1600, Math.round(fixedMonthly * 0.1));
+  const special = Math.max(0, fixedMonthly - (basic + hra + ta));
 
   // Deductions (only when toggled ON)
   const pf = deduct_pf ? Math.round(Math.min(basic, 15000) * 0.12) : 0;
   const esiEligible = fixedMonthly > 0 && fixedMonthly <= 21000;
   const esi = deduct_esi && esiEligible ? Math.round(fixedMonthly * 0.0075) : 0;
   const tds = deduct_tds ? Math.round((fixedMonthly * tdsRate) / 100) : 0;
-  const totalDeductions = pf + esi + tds;
+  const totalDeductions = pf + esi + ptMonthly + tds;
 
   const netMonthly = Math.max(0, fixedMonthly - totalDeductions);
   const totalCtcMonthly = fixedMonthly + variableMonthly;
 
   const earnings = [
-    { label: 'Basic Salary (50% of Fixed)', monthly: basic, annual: basic * 12 },
-    { label: 'House Rent Allowance (HRA)', monthly: hra, annual: hra * 12 },
-    { label: 'Conveyance Allowance', monthly: conveyance, annual: conveyance * 12 },
-    { label: 'Medical Allowance', monthly: medical, annual: medical * 12 },
+    { label: 'Basic', monthly: basic, annual: basic * 12 },
+    { label: 'HRA', monthly: hra, annual: hra * 12 },
     { label: 'Special Allowance', monthly: special, annual: special * 12 },
+    { label: 'Travel / Conveyance Allowance (TA)', monthly: ta, annual: ta * 12 },
   ];
 
   const deductions = [];
   if (deduct_pf) {
     deductions.push({
-      label: 'Provident Fund (PF - Employee)',
+      label: 'PF Deduction',
       monthly: pf,
       annual: pf * 12,
     });
   }
   if (deduct_esi) {
     deductions.push({
-      label: esiEligible ? 'ESI (Employee - 0.75%)' : 'ESI (Not Applicable > INR 21,000/mo)',
+      label: esiEligible ? 'ESI Deduction' : 'ESI Deduction (Not Applicable > INR 21,000/mo)',
       monthly: esi,
       annual: esi * 12,
     });
   }
+  if (deduct_pt) {
+    deductions.push({
+      label: 'Prof. Tax',
+      monthly: ptMonthly,
+      annual: ptMonthly * 12,
+    });
+  }
   if (deduct_tds) {
     deductions.push({
-      label: `TDS (Estimated @ ${tdsRate}%)`,
+      label: `TDS (@ ${tdsRate}%)`,
       monthly: tds,
       annual: tds * 12,
     });
@@ -112,6 +120,8 @@ export function calculateSalaryBreakdown({
     total_ctc_annual: totalCtcMonthly * 12,
     deduct_pf: Boolean(deduct_pf),
     deduct_esi: Boolean(deduct_esi),
+    deduct_pt: Boolean(deduct_pt),
+    pt_amount: ptMonthly,
     deduct_tds: Boolean(deduct_tds),
     tds_percent: tdsRate,
     esi_eligible: esiEligible,

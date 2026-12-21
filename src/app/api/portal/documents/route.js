@@ -98,6 +98,8 @@ export async function POST(request) {
             salary_basis: b.salary_basis === 'annual' ? 'annual' : 'monthly',
             deduct_pf: Boolean(b.deduct_pf),
             deduct_esi: Boolean(b.deduct_esi),
+            deduct_pt: Boolean(b.deduct_pt),
+            pt_amount: b.pt_amount !== undefined ? Number(b.pt_amount) : 200,
             deduct_tds: Boolean(b.deduct_tds),
             tds_percent: b.tds_percent !== undefined ? Number(b.tds_percent) : 10,
           }),
