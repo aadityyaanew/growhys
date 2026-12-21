@@ -14,6 +14,8 @@ import {
 import {
   isSalaryDocType,
   isInternshipDocType,
+  hasInternshipDuration,
+  isLwdDocType,
   calculateSalaryBreakdown,
 } from '@/lib/portal/salary';
 import { formatDate } from '@/lib/utils';
@@ -51,13 +53,18 @@ export default function HrDocumentsPage() {
     deduct_esi: false,
     deduct_tds: false,
     tds_percent: 10,
-    // Internship Stipend
+    // Internship Stipend & Duration
     internship_type: 'paid',
     stipend_amount: '',
+    internship_duration: '',
+    // Exit / Relieving / Experience / Internship Completion
+    last_working_day: '',
   });
 
   const showSalarySection = isSalaryDocType(form.document_type);
   const showInternshipSection = isInternshipDocType(form.document_type);
+  const showInternshipDuration = hasInternshipDuration(form.document_type);
+  const showLwdField = isLwdDocType(form.document_type);
   const salaryPreview = showSalarySection
     ? calculateSalaryBreakdown({
         fixed_salary: Number(form.fixed_salary || 0),
@@ -117,6 +124,14 @@ export default function HrDocumentsPage() {
     }
     if (showInternshipSection && form.internship_type === 'paid' && Number(form.stipend_amount || 0) <= 0) {
       setError('Please enter a valid monthly stipend amount for a paid internship.');
+      return;
+    }
+    if (showInternshipDuration && !String(form.internship_duration || '').trim()) {
+      setError(`Please enter the Internship Duration for ${form.document_type}.`);
+      return;
+    }
+    if (showLwdField && !String(form.last_working_day || '').trim()) {
+      setError(`Please select the Last Working Day (LWD) for ${form.document_type}.`);
       return;
     }
     const res = await fetch('/api/portal/documents', {
@@ -188,7 +203,12 @@ export default function HrDocumentsPage() {
               <label className="block text-xs font-semibold mb-1">Employee *</label>
               <select required className={input} value={form.employee_id} onChange={(e) => {
                 const emp = employees.find((x) => String(x.id) === e.target.value);
-                setForm((p) => ({ ...p, employee_id: e.target.value, assigned_brand: emp?.assigned_brand || p.assigned_brand }));
+                setForm((p) => ({
+                  ...p,
+                  employee_id: e.target.value,
+                  assigned_brand: emp?.assigned_brand || p.assigned_brand,
+                  last_working_day: p.last_working_day || (emp?.exit_date ? String(emp.exit_date).slice(0, 10) : ''),
+                }));
               }}>
                 <option value="">Select Employee</option>
                 {employees.map((e) => <option key={e.id} value={e.id}>{e.employee_code} — {e.full_name}</option>)}
@@ -210,6 +230,41 @@ export default function HrDocumentsPage() {
               <label className="block text-xs font-semibold mb-1">Issue Date</label>
               <input type="date" className={input} value={form.issue_date} onChange={(e) => setForm((p) => ({ ...p, issue_date: e.target.value }))} />
             </div>
+            {showInternshipDuration && (
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold mb-1">
+                  Internship Duration *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 3 Months (01 Jun 2026 – 31 Aug 2026)"
+                  className={input}
+                  value={form.internship_duration}
+                  onChange={(e) => setForm((p) => ({ ...p, internship_duration: e.target.value }))}
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Required for {form.document_type}. Printed in the PDF details summary.
+                </p>
+              </div>
+            )}
+            {showLwdField && (
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold mb-1">
+                  Last Working Day (LWD) *
+                </label>
+                <input
+                  type="date"
+                  required
+                  className={input}
+                  value={form.last_working_day}
+                  onChange={(e) => setForm((p) => ({ ...p, last_working_day: e.target.value }))}
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Required for {form.document_type}. Printed in the PDF employee details summary.
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Salary Structure Builder (Offer, Appointment, Promotion, Salary Revision) */}

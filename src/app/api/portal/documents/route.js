@@ -6,6 +6,8 @@ import { safeJsonParse, generateReferenceNumber } from '@/lib/utils';
 import {
   isSalaryDocType,
   isInternshipDocType,
+  hasInternshipDuration,
+  isLwdDocType,
   calculateSalaryBreakdown,
 } from '@/lib/portal/salary';
 
@@ -117,10 +119,34 @@ export async function POST(request) {
       };
     }
 
+    let lastWorkingDay = null;
+    if (isLwdDocType(b.document_type)) {
+      lastWorkingDay = String(b.last_working_day || '').trim();
+      if (!lastWorkingDay) {
+        return NextResponse.json(
+          { error: `Last Working Day (LWD) is required for ${b.document_type}.` },
+          { status: 400 }
+        );
+      }
+    }
+
+    let internshipDuration = null;
+    if (hasInternshipDuration(b.document_type)) {
+      internshipDuration = String(b.internship_duration || '').trim();
+      if (!internshipDuration) {
+        return NextResponse.json(
+          { error: `Internship Duration is required for ${b.document_type}.` },
+          { status: 400 }
+        );
+      }
+    }
+
     const payloadWithSignature = {
       ...emp,
       signature_url: signatureUrl,
       ...(compensation ? { compensation } : {}),
+      ...(lastWorkingDay ? { last_working_day: lastWorkingDay } : {}),
+      ...(internshipDuration ? { internship_duration: internshipDuration } : {}),
     };
 
     const res = await query(

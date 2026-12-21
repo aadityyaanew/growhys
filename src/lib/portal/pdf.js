@@ -180,6 +180,8 @@ export async function generateHrDocumentPdf(doc, employee) {
   y -= 26;
 
   // Employee Details Box
+  const lwd = doc.payload_json?.last_working_day || employee?.last_working_day || '';
+  const internshipDuration = doc.payload_json?.internship_duration || '';
   const details = [
     ['Employee Name', employee?.full_name || '—'],
     ['Employee ID', employee?.employee_code || '—'],
@@ -188,6 +190,8 @@ export async function generateHrDocumentPdf(doc, employee) {
     ['Assigned Brand', brand],
     ['Employment Type', employee?.employment_type || '—'],
     ['Date of Joining', employee?.date_of_joining ? String(employee.date_of_joining).slice(0, 10) : '—'],
+    ...(internshipDuration ? [['Duration', String(internshipDuration).slice(0, 32)]] : []),
+    ...(lwd ? [['Last Working Day', String(lwd).slice(0, 10)]] : []),
     ['Work Location', employee?.office_location || '—'],
   ];
   const boxHeight = Math.ceil(details.length / 2) * 18 + 16;

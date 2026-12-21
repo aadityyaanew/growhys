@@ -7,12 +7,33 @@ export const SALARY_DOC_TYPES = [
 
 export const INTERNSHIP_DOC_TYPE = 'Internship Offer Letter';
 
+export const INTERNSHIP_DURATION_DOC_TYPES = [
+  'Internship Offer Letter',
+  'Internship Completion Certificate',
+  'Internship Experience Letter',
+];
+
+export const LWD_DOC_TYPES = [
+  'Experience Letter',
+  'Relieving Letter',
+  'Internship Completion Certificate',
+  'Internship Experience Letter',
+];
+
 export function isSalaryDocType(docType) {
   return SALARY_DOC_TYPES.includes(String(docType || '').trim());
 }
 
 export function isInternshipDocType(docType) {
   return String(docType || '').trim() === INTERNSHIP_DOC_TYPE;
+}
+
+export function hasInternshipDuration(docType) {
+  return INTERNSHIP_DURATION_DOC_TYPES.includes(String(docType || '').trim());
+}
+
+export function isLwdDocType(docType) {
+  return LWD_DOC_TYPES.includes(String(docType || '').trim());
 }
 
 /**
