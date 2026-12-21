@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FilePlus2, Download, Upload, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { FilePlus2, Download, Upload, AlertCircle, CheckCircle2, Loader2, Trash2 } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import Modal from '@/components/ui/Modal';
 import {
@@ -33,6 +33,21 @@ export default function HrDocumentsPage() {
   const [open, setOpen] = useState(false);
   const [uploadingSig, setUploadingSig] = useState(false);
   const [error, setError] = useState('');
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/portal/auth/me')
+      .then((r) => r.json())
+      .then((d) => setIsSuperAdmin(d?.user?.role === 'super_admin'))
+      .catch(() => {});
+  }, []);
+
+  async function removeDoc(d) {
+    if (!confirm(`Delete ${d.document_type} (${d.document_number}) for ${d.full_name}?`)) return;
+    const res = await fetch(`/api/portal/documents?id=${d.id}`, { method: 'DELETE' });
+    if (res.ok) load();
+    else { const data = await res.json(); alert(data.error || 'Failed to delete document'); }
+  }
   const [form, setForm] = useState({
     employee_id: '',
     document_type: 'Offer Letter',
@@ -170,7 +185,7 @@ export default function HrDocumentsPage() {
               <th className="px-4 py-3">Employee</th>
               <th className="px-4 py-3">Brand</th>
               <th className="px-4 py-3">Issue Date</th>
-              <th className="px-4 py-3 text-right">PDF</th>
+              <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -182,9 +197,14 @@ export default function HrDocumentsPage() {
                 <td className="px-4 py-3"><Badge tone="violet">{d.assigned_brand}</Badge></td>
                 <td className="px-4 py-3 text-xs text-slate-500">{formatDate(d.issue_date)}</td>
                 <td className="px-4 py-3 text-right">
-                  <a href={`/api/portal/documents/${d.id}/pdf`} className="inline-flex items-center gap-1.5 rounded-lg bg-[#071022] px-3 py-1.5 text-xs font-semibold text-white">
-                    <Download className="h-3.5 w-3.5" /> PDF
-                  </a>
+                  <div className="inline-flex items-center gap-1.5">
+                    <a href={`/api/portal/documents/${d.id}/pdf`} className="inline-flex items-center gap-1.5 rounded-lg bg-[#071022] px-3 py-1.5 text-xs font-semibold text-white">
+                      <Download className="h-3.5 w-3.5" /> PDF
+                    </a>
+                    {isSuperAdmin && (
+                      <button type="button" onClick={() => removeDoc(d)} title="Delete document" className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
+                    )}
+                  </div>
                 </td>
               </tr>
             )) : (

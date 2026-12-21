@@ -470,18 +470,18 @@ export async function generatePayslipPdf(payroll, employee) {
 
   // Earnings vs Deductions Two-Column Table
   const earnings = [
-    ['Basic Salary', payroll.basic_salary],
+    ['Basic', payroll.basic_salary],
     ['HRA', payroll.hra],
     ['Special Allowance', payroll.special_allowance],
-    ['Other Allowances', payroll.other_allowances],
+    ['Travel / Conveyance Allowance (TA)', payroll.other_allowances],
     ['Incentives', payroll.incentives],
+    ['Variable Component', payroll.other_earnings],
     ['Bonus', payroll.bonus],
-    ['Other Earnings', payroll.other_earnings],
   ];
   const deductions = [
-    ['Provident Fund (PF)', payroll.pf_deduction],
-    ['ESI', payroll.esi_deduction],
-    ['Professional Tax', payroll.professional_tax],
+    ['PF Deduction', payroll.pf_deduction],
+    ['ESI Deduction', payroll.esi_deduction],
+    ['Prof. Tax', payroll.professional_tax],
     ['TDS', payroll.tds_deduction],
     ['Unpaid Leave Deduction', payroll.unpaid_leave_deduction],
     ['Other Deductions', payroll.other_deductions],

@@ -49,7 +49,7 @@ export async function POST(request) {
     const special = Number(b.special_allowance || 0);
     const otherAll = Number(b.other_allowances || 0);
     const incentives = Number(b.incentives || 0);
-    const gross = Number(b.monthly_gross || basic + hra + special + otherAll + incentives);
+    const gross = basic + hra + special + otherAll + incentives;
     const pf = Number(b.pf_deduction || 0);
     const esi = Number(b.esi_deduction || 0);
     const pt = Number(b.professional_tax || 0);

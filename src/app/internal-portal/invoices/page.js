@@ -158,6 +158,21 @@ export default function InvoicesPage() {
     load();
   }
 
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  useEffect(() => {
+    fetch('/api/portal/auth/me')
+      .then((r) => r.json())
+      .then((d) => setIsSuperAdmin(d?.user?.role === 'super_admin'))
+      .catch(() => {});
+  }, []);
+
+  async function removeInvoice(inv) {
+    if (!confirm(`Delete invoice ${inv.invoice_number} (${inv.issued_to_name})?`)) return;
+    const res = await fetch(`/api/portal/invoices/${inv.id}`, { method: 'DELETE' });
+    if (res.ok) load();
+    else { const d = await res.json(); alert(d.error || 'Failed to delete invoice'); }
+  }
+
   const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#0B1224] focus:border-[#0052FF] focus:outline-none';
 
   return (
@@ -189,7 +204,7 @@ export default function InvoicesPage() {
               <th className="px-4 py-3">Date</th>
               <th className="px-4 py-3">Total (INR)</th>
               <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">File</th>
+              <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -207,7 +222,12 @@ export default function InvoicesPage() {
                   </select>
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <a href={`/api/portal/invoices/${inv.id}/pdf`} className="inline-flex items-center gap-1 rounded-lg bg-[#071022] px-3 py-1.5 text-xs font-semibold text-white"><Download className="h-3.5 w-3.5" /> {inv.source_type === 'uploaded' ? 'File' : 'PDF'}</a>
+                  <div className="inline-flex items-center gap-1.5">
+                    <a href={`/api/portal/invoices/${inv.id}/pdf`} className="inline-flex items-center gap-1 rounded-lg bg-[#071022] px-3 py-1.5 text-xs font-semibold text-white"><Download className="h-3.5 w-3.5" /> {inv.source_type === 'uploaded' ? 'File' : 'PDF'}</a>
+                    {isSuperAdmin && (
+                      <button type="button" onClick={() => removeInvoice(inv)} title="Delete invoice" className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
+                    )}
+                  </div>
                 </td>
               </tr>
             )) : (

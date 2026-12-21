@@ -179,3 +179,21 @@ export async function POST(request) {
     return NextResponse.json({ error: err?.message }, { status: 500 });
   }
 }
+
+export async function DELETE(request) {
+  const user = await getCurrentPortalUser();
+  if (!user || user.role !== 'super_admin') {
+    return NextResponse.json({ error: 'Only Super Admin can delete HR documents.' }, { status: 403 });
+  }
+  const { searchParams } = new URL(request.url);
+  const id = Number(searchParams.get('id'));
+  if (!id) return NextResponse.json({ error: 'Valid document ID is required.' }, { status: 400 });
+
+  await query('DELETE FROM portal_hr_documents WHERE id = ?', [id]);
+  await logPortalAudit({
+    user, action: 'DELETE', module: 'documents',
+    entityType: 'document', entityId: String(id),
+    details: `Deleted HR document #${id}`,
+  });
+  return NextResponse.json({ success: true });
+}

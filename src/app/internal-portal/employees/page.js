@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Search, Pencil, Save, Download } from 'lucide-react';
+import { Plus, Search, Pencil, Save, Download, Trash2 } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import Badge from '@/components/ui/Badge';
 import { PORTAL_BRANDS, EMPLOYMENT_TYPES, EMPLOYMENT_STATUSES, WORK_MODES } from '@/lib/portal/constants';
+import { calculateSalaryBreakdown } from '@/lib/portal/salary';
 import { formatDate } from '@/lib/utils';
 
 const EMPTY = {
@@ -29,6 +30,43 @@ export default function EmployeesPage() {
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState(null);
   const [open, setOpen] = useState(false);
+  const [quickFixed, setQuickFixed] = useState('');
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/portal/auth/me')
+      .then((r) => r.json())
+      .then((d) => setIsSuperAdmin(d?.user?.role === 'super_admin'))
+      .catch(() => {});
+  }, []);
+
+  async function removeEmployee(emp) {
+    if (!confirm(`Delete / archive employee ${emp.full_name} (${emp.employee_code})?`)) return;
+    const res = await fetch(`/api/portal/employees/${emp.id}`, { method: 'DELETE' });
+    if (res.ok) load();
+    else { const d = await res.json(); alert(d.error || 'Failed to delete employee'); }
+  }
+
+  function applyFixedAutoFill() {
+    const fixed = Number(quickFixed || 0);
+    if (fixed <= 0 || !editing) return;
+    const b = calculateSalaryBreakdown({
+      fixed_salary: fixed,
+      deduct_pf: Number(editing.pf_deduction || 0) > 0,
+      deduct_esi: Number(editing.esi_deduction || 0) > 0,
+      deduct_pt: Number(editing.professional_tax || 0) > 0,
+      pt_amount: Number(editing.professional_tax || 200),
+      deduct_tds: Number(editing.tds_deduction || 0) > 0,
+    });
+    const byLabel = Object.fromEntries(b.earnings.map((x) => [x.label, x.monthly]));
+    setEditing((p) => ({
+      ...p,
+      basic_salary: byLabel['Basic'] || 0,
+      hra: byLabel['HRA'] || 0,
+      special_allowance: byLabel['Special Allowance'] || 0,
+      other_allowances: byLabel['Travel / Conveyance Allowance (TA)'] || 0,
+    }));
+  }
 
   async function load() {
     const qs = new URLSearchParams();
@@ -66,7 +104,7 @@ export default function EmployeesPage() {
           <a href="/api/portal/reports?type=employees" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
             <Download className="h-4 w-4" /> Export CSV
           </a>
-          <button onClick={() => { setEditing({ ...EMPTY }); setOpen(true); }} className="inline-flex items-center gap-2 rounded-xl bg-[#071022] px-4 py-2 text-sm font-semibold text-white cursor-pointer">
+          <button onClick={() => { setQuickFixed(''); setEditing({ ...EMPTY }); setOpen(true); }} className="inline-flex items-center gap-2 rounded-xl bg-[#071022] px-4 py-2 text-sm font-semibold text-white cursor-pointer">
             <Plus className="h-4 w-4" /> Add Employee
           </button>
         </div>
@@ -94,7 +132,7 @@ export default function EmployeesPage() {
               <th className="px-4 py-3">Joined</th>
               <th className="px-4 py-3">Net Salary</th>
               <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Edit</th>
+              <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -114,7 +152,12 @@ export default function EmployeesPage() {
                 <td className="px-4 py-3 font-semibold text-[#0B1224]">₹{Number(emp.net_salary || 0).toLocaleString('en-IN')}</td>
                 <td className="px-4 py-3"><Badge tone={emp.employment_status === 'Active' ? 'emerald' : 'neutral'}>{emp.employment_status}</Badge></td>
                 <td className="px-4 py-3 text-right">
-                  <button onClick={() => { setEditing({ ...emp, date_of_joining: String(emp.date_of_joining || '').slice(0, 10) }); setOpen(true); }} className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"><Pencil className="h-3.5 w-3.5" /></button>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button onClick={() => { setQuickFixed(''); setEditing({ ...emp, date_of_joining: String(emp.date_of_joining || '').slice(0, 10) }); setOpen(true); }} className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"><Pencil className="h-3.5 w-3.5" /></button>
+                    {isSuperAdmin && (
+                      <button type="button" onClick={() => removeEmployee(emp)} title="Delete employee" className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
+                    )}
+                  </div>
                 </td>
               </tr>
             )) : (
@@ -154,18 +197,59 @@ export default function EmployeesPage() {
               </div>
             </div>
 
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#0052FF] mb-2">Salary Structure (Monthly INR)</div>
-              <div className="grid gap-3 sm:grid-cols-4">
-                <div><label className="block text-xs font-semibold mb-1">Basic</label><input type="number" className={input} value={editing.basic_salary} onChange={(e) => setEditing((p) => ({ ...p, basic_salary: e.target.value }))} /></div>
-                <div><label className="block text-xs font-semibold mb-1">HRA</label><input type="number" className={input} value={editing.hra} onChange={(e) => setEditing((p) => ({ ...p, hra: e.target.value }))} /></div>
-                <div><label className="block text-xs font-semibold mb-1">Special Allowance</label><input type="number" className={input} value={editing.special_allowance} onChange={(e) => setEditing((p) => ({ ...p, special_allowance: e.target.value }))} /></div>
-                <div><label className="block text-xs font-semibold mb-1">Incentives</label><input type="number" className={input} value={editing.incentives} onChange={(e) => setEditing((p) => ({ ...p, incentives: e.target.value }))} /></div>
-                <div><label className="block text-xs font-semibold mb-1">PF Deduction</label><input type="number" className={input} value={editing.pf_deduction} onChange={(e) => setEditing((p) => ({ ...p, pf_deduction: e.target.value }))} /></div>
-                <div><label className="block text-xs font-semibold mb-1">ESI Deduction</label><input type="number" className={input} value={editing.esi_deduction} onChange={(e) => setEditing((p) => ({ ...p, esi_deduction: e.target.value }))} /></div>
-                <div><label className="block text-xs font-semibold mb-1">Prof. Tax</label><input type="number" className={input} value={editing.professional_tax} onChange={(e) => setEditing((p) => ({ ...p, professional_tax: e.target.value }))} /></div>
-                <div><label className="block text-xs font-semibold mb-1">TDS</label><input type="number" className={input} value={editing.tds_deduction} onChange={(e) => setEditing((p) => ({ ...p, tds_deduction: e.target.value }))} /></div>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#0052FF]">Salary Structure (Monthly INR)</div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Fixed Salary (INR)"
+                    className="w-40 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-[#0B1224] focus:border-[#0052FF] focus:outline-none"
+                    value={quickFixed}
+                    onChange={(e) => setQuickFixed(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={applyFixedAutoFill}
+                    className="rounded-lg bg-[#0052FF] px-3 py-1 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    Auto-Fill
+                  </button>
+                </div>
               </div>
+
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div><label className="block text-xs font-semibold mb-1">Basic</label><input type="number" min="0" className={input} value={editing.basic_salary} onChange={(e) => setEditing((p) => ({ ...p, basic_salary: e.target.value }))} /></div>
+                <div><label className="block text-xs font-semibold mb-1">HRA</label><input type="number" min="0" className={input} value={editing.hra} onChange={(e) => setEditing((p) => ({ ...p, hra: e.target.value }))} /></div>
+                <div><label className="block text-xs font-semibold mb-1">Special Allowance</label><input type="number" min="0" className={input} value={editing.special_allowance} onChange={(e) => setEditing((p) => ({ ...p, special_allowance: e.target.value }))} /></div>
+                <div><label className="block text-xs font-semibold mb-1">Travel / Conveyance Allowance (TA)</label><input type="number" min="0" className={input} value={editing.other_allowances} onChange={(e) => setEditing((p) => ({ ...p, other_allowances: e.target.value }))} /></div>
+                <div><label className="block text-xs font-semibold mb-1">PF Deduction</label><input type="number" min="0" className={input} value={editing.pf_deduction} onChange={(e) => setEditing((p) => ({ ...p, pf_deduction: e.target.value }))} /></div>
+                <div><label className="block text-xs font-semibold mb-1">ESI Deduction</label><input type="number" min="0" className={input} value={editing.esi_deduction} onChange={(e) => setEditing((p) => ({ ...p, esi_deduction: e.target.value }))} /></div>
+                <div><label className="block text-xs font-semibold mb-1">Prof. Tax</label><input type="number" min="0" className={input} value={editing.professional_tax} onChange={(e) => setEditing((p) => ({ ...p, professional_tax: e.target.value }))} /></div>
+                <div><label className="block text-xs font-semibold mb-1">TDS</label><input type="number" min="0" className={input} value={editing.tds_deduction} onChange={(e) => setEditing((p) => ({ ...p, tds_deduction: e.target.value }))} /></div>
+              </div>
+
+              {(() => {
+                const gross =
+                  Number(editing.basic_salary || 0) +
+                  Number(editing.hra || 0) +
+                  Number(editing.special_allowance || 0) +
+                  Number(editing.other_allowances || 0);
+                const ded =
+                  Number(editing.pf_deduction || 0) +
+                  Number(editing.esi_deduction || 0) +
+                  Number(editing.professional_tax || 0) +
+                  Number(editing.tds_deduction || 0);
+                const net = Math.max(0, gross - ded);
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
+                    <span>Gross Fixed: <strong className="text-[#0B1224]">₹{gross.toLocaleString('en-IN')}</strong></span>
+                    <span>Total Deductions: <strong className="text-rose-600">₹{ded.toLocaleString('en-IN')}</strong></span>
+                    <span>Net Monthly: <strong className="text-emerald-700">₹{net.toLocaleString('en-IN')}</strong></span>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
