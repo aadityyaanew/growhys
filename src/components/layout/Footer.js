@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Phone, Mail, ShieldCheck, ArrowUpRight, MapPin } from 'lucide-react';
+import { Phone, Mail, ShieldCheck, ArrowUpRight, MapPin, LogIn } from 'lucide-react';
 
 export default function Footer({ settings, brands = [] }) {
   const year = new Date().getFullYear();
@@ -163,12 +163,19 @@ export default function Footer({ settings, brands = [] }) {
           <p>
             © {year} {settings?.company_name || 'Growhys Innovations Private Limited'}. All rights reserved.
           </p>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-5">
             <Link href="/privacy-policy" className="hover:text-slate-300 transition-colors">
               Privacy Policy
             </Link>
             <Link href="/terms" className="hover:text-slate-300 transition-colors">
               Terms &amp; Conditions
+            </Link>
+            <Link
+              href="/internal-portal/login"
+              className="inline-flex items-center gap-1.5 hover:text-slate-200 transition-colors"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              Employee Portal
             </Link>
           </div>
         </div>

@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Save, Plus, Trash2, Shield } from 'lucide-react';
+import { Save, Plus, Trash2, Shield, Pencil } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
+import Modal from '@/components/ui/Modal';
 import { PORTAL_ROLES } from '@/lib/portal/constants';
 import { formatDate } from '@/lib/utils';
 
@@ -12,6 +13,9 @@ export default function PortalSettingsPage() {
   const [auditLogs, setAuditLogs] = useState([]);
   const [loginHistory, setLoginHistory] = useState([]);
   const [newUser, setNewUser] = useState({ full_name: '', username: '', email: '', password: '', role: 'hr_manager' });
+  const [editingUser, setEditingUser] = useState(null);
+  const [editError, setEditError] = useState('');
+  const [savingUser, setSavingUser] = useState(false);
 
   async function load() {
     const t = await fetch('/api/portal/templates').then((r) => r.json());
@@ -47,6 +51,44 @@ export default function PortalSettingsPage() {
     } else {
       const d = await res.json();
       alert(d.error || 'Error creating user');
+    }
+  }
+
+  function openEditUser(u) {
+    setEditError('');
+    setEditingUser({
+      id: u.id,
+      full_name: u.full_name || '',
+      username: u.username || '',
+      email: u.email || '',
+      role: u.role || 'hr_manager',
+      is_active: u.is_active ? 1 : 0,
+      new_password: '',
+    });
+  }
+
+  async function saveEditUser(e) {
+    e.preventDefault();
+    if (!editingUser) return;
+    setEditError('');
+    setSavingUser(true);
+    try {
+      const res = await fetch('/api/portal/users', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editingUser),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        setEditError(d.error || 'Failed to update user.');
+      } else {
+        setEditingUser(null);
+        load();
+      }
+    } catch {
+      setEditError('Network error while updating user.');
+    } finally {
+      setSavingUser(false);
     }
   }
 
@@ -86,7 +128,16 @@ export default function PortalSettingsPage() {
                   <span className="text-xs text-slate-500">({u.email} • @{u.username})</span>
                 </div>
                 <div className="flex items-center gap-2">
+                  <Badge tone={u.is_active ? 'emerald' : 'neutral'}>{u.is_active ? 'Active' : 'Disabled'}</Badge>
                   <Badge tone="blue">{String(u.role).replace(/_/g, ' ')}</Badge>
+                  <button
+                    type="button"
+                    onClick={() => openEditUser(u)}
+                    title="Edit User ID or Password"
+                    className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 hover:text-[#0052FF] cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
                   {u.role !== 'super_admin' && (
                     <button onClick={async () => { await fetch(`/api/portal/users?id=${u.id}`, { method: 'DELETE' }); load(); }} className="text-rose-600 p-1 cursor-pointer"><Trash2 className="h-4 w-4" /></button>
                   )}
@@ -107,6 +158,105 @@ export default function PortalSettingsPage() {
           </form>
         </div>
       )}
+
+      <Modal
+        open={Boolean(editingUser)}
+        onClose={() => setEditingUser(null)}
+        title="Edit Portal User Credentials"
+        subtitle="Modify User ID (username / email), role, status, or reset password."
+      >
+        {editingUser && (
+          <form onSubmit={saveEditUser} className="space-y-4">
+            {editError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+                {editError}
+              </div>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Full Name *</label>
+                <input
+                  required
+                  className={input}
+                  value={editingUser.full_name}
+                  onChange={(e) => setEditingUser((p) => ({ ...p, full_name: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">User ID (Username) *</label>
+                <input
+                  required
+                  className={input}
+                  value={editingUser.username}
+                  onChange={(e) => setEditingUser((p) => ({ ...p, username: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Official Email (Login ID) *</label>
+              <input
+                required
+                type="email"
+                className={input}
+                value={editingUser.email}
+                onChange={(e) => setEditingUser((p) => ({ ...p, email: e.target.value }))}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Role</label>
+                <select
+                  className={input}
+                  value={editingUser.role}
+                  onChange={(e) => setEditingUser((p) => ({ ...p, role: e.target.value }))}
+                >
+                  {PORTAL_ROLES.map((r) => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Status</label>
+                <select
+                  className={input}
+                  value={editingUser.is_active ? '1' : '0'}
+                  onChange={(e) => setEditingUser((p) => ({ ...p, is_active: Number(e.target.value) }))}
+                >
+                  <option value="1">Active</option>
+                  <option value="0">Disabled</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">New Password (leave blank to keep current)</label>
+              <input
+                type="password"
+                minLength={8}
+                placeholder="Minimum 8 characters"
+                className={input}
+                value={editingUser.new_password}
+                onChange={(e) => setEditingUser((p) => ({ ...p, new_password: e.target.value }))}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingUser}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#071022] px-5 py-2 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" /> {savingUser ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* Audit & Login History */}
       {(auditLogs.length > 0 || loginHistory.length > 0) && (
