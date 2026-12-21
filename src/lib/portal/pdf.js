@@ -456,8 +456,11 @@ export async function generatePayslipPdf(payroll, employee) {
     ['Present / Payable', `${payroll.present_days} / ${payroll.payable_days}`],
     ['Paid Leaves', `${payroll.paid_leaves}`],
     ['Unpaid Leaves', `${payroll.unpaid_leaves}`],
+    ...(employee?.bank_account_no ? [['Bank Account', `${employee.bank_account_no}${employee.bank_ifsc ? ` (${employee.bank_ifsc})` : ''}`]] : []),
+    ...(employee?.pan_number ? [['PAN', employee.pan_number]] : []),
+    ...(employee?.uan_number ? [['UAN (PF)', employee.uan_number]] : []),
   ];
-  const hBox = 100;
+  const hBox = Math.ceil(info.length / 2) * 17 + 16;
   page.drawRectangle({ x: 45, y: y - hBox, width: width - 90, height: hBox, color: rgb(0.97, 0.98, 0.99), borderColor: rgb(0.85, 0.88, 0.92), borderWidth: 0.75 });
   let iy = y - 16;
   info.forEach(([k, v], idx) => {

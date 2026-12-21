@@ -21,7 +21,7 @@ const EMPTY = {
   monthly_gross: 0, basic_salary: 0, hra: 0, special_allowance: 0,
   other_allowances: 0, incentives: 0, pf_deduction: 0, esi_deduction: 0,
   professional_tax: 0, tds_deduction: 0, other_deductions: 0,
-  payment_mode: 'Bank Transfer', bank_account_no: '', bank_ifsc: '', pan_number: '',
+  payment_mode: 'Bank Transfer', bank_account_no: '', bank_ifsc: '', pan_number: '', uan_number: '',
 };
 
 export default function EmployeesPage() {
@@ -250,6 +250,39 @@ export default function EmployeesPage() {
                   </div>
                 );
               })()}
+            </div>
+
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-[#0052FF] mb-2">Bank Account &amp; Statutory Details</div>
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Payment Mode</label>
+                  <select className={input} value={editing.payment_mode || 'Bank Transfer'} onChange={(e) => setEditing((p) => ({ ...p, payment_mode: e.target.value }))}>
+                    <option>Bank Transfer</option>
+                    <option>UPI</option>
+                    <option>Cheque</option>
+                    <option>Cash</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Bank Account No.</label>
+                  <input className={input} placeholder="Account number" value={editing.bank_account_no || ''} onChange={(e) => setEditing((p) => ({ ...p, bank_account_no: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">IFSC Code</label>
+                  <input className={input} placeholder="e.g. HDFC0001234" value={editing.bank_ifsc || ''} onChange={(e) => setEditing((p) => ({ ...p, bank_ifsc: e.target.value.toUpperCase() }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">PAN Number</label>
+                  <input className={input} placeholder="e.g. ABCDE1234F" value={editing.pan_number || ''} onChange={(e) => setEditing((p) => ({ ...p, pan_number: e.target.value.toUpperCase() }))} />
+                </div>
+                {(Number(editing.pf_deduction || 0) > 0 || Boolean(editing.uan_number)) && (
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold mb-1">UAN Number (PF Universal Account Number)</label>
+                    <input className={input} placeholder="12-digit UAN" value={editing.uan_number || ''} onChange={(e) => setEditing((p) => ({ ...p, uan_number: e.target.value }))} />
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">

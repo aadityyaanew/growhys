@@ -3,12 +3,21 @@ import { query } from '@/lib/db';
 import { getCurrentPortalUser, hasPortalPermission } from '@/lib/portal/auth';
 import { logPortalAudit } from '@/lib/portal/audit';
 
+async function ensureUanColumn() {
+  try {
+    await query('ALTER TABLE portal_employees ADD COLUMN uan_number VARCHAR(30) NULL');
+  } catch {
+    // Column already exists
+  }
+}
+
 export async function PUT(request, { params }) {
   const user = await getCurrentPortalUser();
   if (!user || !hasPortalPermission(user, 'employees')) {
     return NextResponse.json({ error: 'Forbidden — Only HR or Super Admin can modify employee records.' }, { status: 403 });
   }
   try {
+    await ensureUanColumn();
     const { id } = await params;
     const b = await request.json();
     const [existing] = await query('SELECT assigned_brand, employee_code FROM portal_employees WHERE id = ?', [Number(id)]);
@@ -44,7 +53,7 @@ export async function PUT(request, { params }) {
         employment_status=?, work_mode=?, resignation_date=?, last_working_date=?,
         monthly_gross=?, basic_salary=?, hra=?, special_allowance=?, other_allowances=?,
         incentives=?, pf_deduction=?, esi_deduction=?, professional_tax=?, tds_deduction=?,
-        other_deductions=?, net_salary=?, payment_mode=?, bank_account_no=?, bank_ifsc=?, pan_number=?
+        other_deductions=?, net_salary=?, payment_mode=?, bank_account_no=?, bank_ifsc=?, pan_number=?, uan_number=?
        WHERE id=?`,
       [
         b.full_name, b.parent_name || null, b.official_email || null, b.personal_email || null, b.mobile,
@@ -53,6 +62,7 @@ export async function PUT(request, { params }) {
         b.employment_status, b.work_mode, b.resignation_date || null, b.last_working_date || null,
         gross, basic, hra, special, otherAll, incentives, pf, esi, pt, tds, otherDed, net,
         b.payment_mode || 'Bank Transfer', b.bank_account_no || null, b.bank_ifsc || null, b.pan_number || null,
+        pf > 0 || b.uan_number ? (String(b.uan_number || '').trim() || null) : null,
         Number(id),
       ]
     );

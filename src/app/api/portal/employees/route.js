@@ -32,12 +32,21 @@ export async function GET(request) {
   }
 }
 
+async function ensureUanColumn() {
+  try {
+    await query('ALTER TABLE portal_employees ADD COLUMN uan_number VARCHAR(30) NULL');
+  } catch {
+    // Column already exists
+  }
+}
+
 export async function POST(request) {
   const user = await getCurrentPortalUser();
   if (!user || !hasPortalPermission(user, 'employees')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   try {
+    await ensureUanColumn();
     const b = await request.json();
     // Auto-generate Employee ID: GRW-EMP-001
     const [cntRow] = await query('SELECT COALESCE(MAX(id), 0) AS max_id FROM portal_employees');
@@ -67,8 +76,8 @@ export async function POST(request) {
         work_mode, monthly_gross, basic_salary, hra, special_allowance,
         other_allowances, incentives, pf_deduction, esi_deduction,
         professional_tax, tds_deduction, other_deductions, net_salary,
-        payment_mode, bank_account_no, bank_ifsc, pan_number, effective_salary_date, created_by
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        payment_mode, bank_account_no, bank_ifsc, pan_number, uan_number, effective_salary_date, created_by
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         empCode, b.full_name, b.parent_name || null, b.date_of_birth || null, b.gender || null,
         b.personal_email || null, b.official_email || null, b.mobile, b.emergency_contact || null,
@@ -83,7 +92,9 @@ export async function POST(request) {
         gross, basic, hra, special, otherAll, incentives,
         pf, esi, pt, tds, otherDed, net,
         b.payment_mode || 'Bank Transfer', b.bank_account_no || null,
-        b.bank_ifsc || null, b.pan_number || null, b.effective_salary_date || b.date_of_joining,
+        b.bank_ifsc || null, b.pan_number || null,
+        pf > 0 || b.uan_number ? (String(b.uan_number || '').trim() || null) : null,
+        b.effective_salary_date || b.date_of_joining,
         user.id,
       ]
     );

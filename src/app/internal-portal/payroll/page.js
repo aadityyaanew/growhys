@@ -27,6 +27,9 @@ function makeInitialForm(ym) {
     pay_year: yr || String(new Date().getFullYear()),
     pay_month: mo || '01',
     working_days: 30,
+    present_days: '',
+    paid_leaves: 0,
+    unpaid_leaves: 0,
     basic_salary: 0,
     hra: 0,
     special_allowance: 0,
@@ -115,6 +118,9 @@ export default function PayrollPage() {
         employee_id: form.employee_id,
         salary_month: targetMonth,
         working_days: Number(form.working_days || 30),
+        ...(form.present_days !== '' ? { present_days: Number(form.present_days) } : {}),
+        paid_leaves: Number(form.paid_leaves || 0),
+        unpaid_leaves: Number(form.unpaid_leaves || 0),
         basic_salary: Number(form.basic_salary || 0),
         hra: Number(form.hra || 0),
         special_allowance: Number(form.special_allowance || 0),
@@ -159,12 +165,22 @@ export default function PayrollPage() {
     Number(form.incentives || 0) +
     Number(form.other_earnings || 0) +
     Number(form.bonus || 0);
+  const workingDaysNum = Math.max(1, Number(form.working_days || 30));
+  const unpaidLeavesNum = Math.max(0, Number(form.unpaid_leaves || 0));
+  const paidLeavesNum = Math.max(0, Number(form.paid_leaves || 0));
+  const presentDaysNum =
+    form.present_days !== ''
+      ? Math.max(0, Number(form.present_days))
+      : Math.max(0, workingDaysNum - unpaidLeavesNum - paidLeavesNum);
+  const payableDaysNum = Math.max(0, Math.min(workingDaysNum, presentDaysNum + paidLeavesNum));
+  const unpaidLeaveDedPreview = Number(((grossPreview / workingDaysNum) * unpaidLeavesNum).toFixed(2));
   const dedPreview =
     Number(form.pf_deduction || 0) +
     Number(form.esi_deduction || 0) +
     Number(form.professional_tax || 0) +
-    Number(form.tds_deduction || 0);
-  const netPreview = Math.max(0, grossPreview - dedPreview);
+    Number(form.tds_deduction || 0) +
+    unpaidLeaveDedPreview;
+  const netPreview = Math.max(0, Number((grossPreview - dedPreview).toFixed(2)));
 
   return (
     <div className="space-y-6">
@@ -253,6 +269,55 @@ export default function PayrollPage() {
           </div>
 
           <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-violet-700 mb-2">Attendance Summary (Days)</div>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Present Days</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="31"
+                  step="0.5"
+                  placeholder={String(presentDaysNum)}
+                  className={input}
+                  value={form.present_days}
+                  onChange={(e) => setForm((p) => ({ ...p, present_days: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Absent / Unpaid Leave</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="31"
+                  step="0.5"
+                  className={input}
+                  value={form.unpaid_leaves}
+                  onChange={(e) => setForm((p) => ({ ...p, unpaid_leaves: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Paid Leave Taken</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="31"
+                  step="0.5"
+                  className={input}
+                  value={form.paid_leaves}
+                  onChange={(e) => setForm((p) => ({ ...p, paid_leaves: e.target.value }))}
+                />
+              </div>
+              <div className="flex flex-col justify-end">
+                <div className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs">
+                  <span className="text-violet-700">Payable Days: </span>
+                  <strong className="text-[#0B1224]">{payableDaysNum}/{workingDaysNum}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
             <div className="text-xs font-bold uppercase tracking-wider text-[#0052FF] mb-2">Salary Components (Monthly INR)</div>
             <div className="grid gap-3 sm:grid-cols-4">
               <div><label className="block text-xs font-semibold mb-1">Basic</label><input type="number" min="0" className={input} value={form.basic_salary} onChange={(e) => setForm((p) => ({ ...p, basic_salary: e.target.value }))} /></div>
@@ -277,7 +342,7 @@ export default function PayrollPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
             <span>Gross Earnings: <strong className="text-[#0B1224]">₹{grossPreview.toLocaleString('en-IN')}</strong></span>
-            <span>Deductions (excl. unpaid leave): <strong className="text-rose-600">₹{dedPreview.toLocaleString('en-IN')}</strong></span>
+            <span>Total Deductions: <strong className="text-rose-600">₹{dedPreview.toLocaleString('en-IN')}</strong>{unpaidLeaveDedPreview > 0 ? ` (incl. ₹${unpaidLeaveDedPreview.toLocaleString('en-IN')} LOP)` : ''}</span>
             <span>Est. Net Payable: <strong className="text-emerald-700">₹{netPreview.toLocaleString('en-IN')}</strong></span>
           </div>
 

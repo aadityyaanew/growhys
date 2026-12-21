@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS `portal_employees` (
   `bank_account_no` VARCHAR(60) NULL,
   `bank_ifsc` VARCHAR(30) NULL,
   `pan_number` VARCHAR(20) NULL,
+  `uan_number` VARCHAR(30) NULL,
   `effective_salary_date` DATE NULL,
   `is_archived` TINYINT(1) NOT NULL DEFAULT 0,
   `created_by` INT UNSIGNED NULL,
