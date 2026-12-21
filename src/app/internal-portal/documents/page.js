@@ -11,6 +11,11 @@ import {
   DEFAULT_APPOINTMENT_CLAUSES,
   DEFAULT_LOI_CLAUSES,
 } from '@/lib/portal/constants';
+import {
+  isSalaryDocType,
+  isInternshipDocType,
+  calculateSalaryBreakdown,
+} from '@/lib/portal/salary';
 import { formatDate } from '@/lib/utils';
 
 function defaultClausesFor(type) {
@@ -38,7 +43,32 @@ export default function HrDocumentsPage() {
     signatory_designation: 'Managing Director',
     signature_url: '',
     save_signature_default: true,
+    // Compensation (Offer, Appointment, Promotion, Salary Revision)
+    salary_basis: 'monthly',
+    fixed_salary: '',
+    variable_salary: '',
+    deduct_pf: false,
+    deduct_esi: false,
+    deduct_tds: false,
+    tds_percent: 10,
+    // Internship Stipend
+    internship_type: 'paid',
+    stipend_amount: '',
   });
+
+  const showSalarySection = isSalaryDocType(form.document_type);
+  const showInternshipSection = isInternshipDocType(form.document_type);
+  const salaryPreview = showSalarySection
+    ? calculateSalaryBreakdown({
+        fixed_salary: Number(form.fixed_salary || 0),
+        variable_salary: Number(form.variable_salary || 0),
+        salary_basis: form.salary_basis,
+        deduct_pf: form.deduct_pf,
+        deduct_esi: form.deduct_esi,
+        deduct_tds: form.deduct_tds,
+        tds_percent: form.tds_percent,
+      })
+    : null;
 
   async function load() {
     const [dRes, eRes, tRes] = await Promise.all([
@@ -83,6 +113,10 @@ export default function HrDocumentsPage() {
     setError('');
     if (!form.signature_url) {
       setError('Please upload the Authorized Signatory signature image before publishing this document.');
+      return;
+    }
+    if (showInternshipSection && form.internship_type === 'paid' && Number(form.stipend_amount || 0) <= 0) {
+      setError('Please enter a valid monthly stipend amount for a paid internship.');
       return;
     }
     const res = await fetch('/api/portal/documents', {
@@ -177,6 +211,217 @@ export default function HrDocumentsPage() {
               <input type="date" className={input} value={form.issue_date} onChange={(e) => setForm((p) => ({ ...p, issue_date: e.target.value }))} />
             </div>
           </div>
+
+          {/* Salary Structure Builder (Offer, Appointment, Promotion, Salary Revision) */}
+          {showSalarySection && salaryPreview && (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B1224]">
+                    Salary Structure &amp; Auto-Breakdown
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Enter Fixed &amp; Variable amounts — salary brackets and PDF table fill automatically.
+                  </p>
+                </div>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, salary_basis: 'monthly' }))}
+                    className={`rounded-md px-3 py-1 cursor-pointer ${form.salary_basis === 'monthly' ? 'bg-[#071022] text-white' : 'text-slate-600'}`}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, salary_basis: 'annual' }))}
+                    className={`rounded-md px-3 py-1 cursor-pointer ${form.salary_basis === 'annual' ? 'bg-[#071022] text-white' : 'text-slate-600'}`}
+                  >
+                    Annual
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Fixed Salary ({form.salary_basis === 'annual' ? 'Per Year' : 'Per Month'}) — INR
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder={form.salary_basis === 'annual' ? 'e.g. 600000' : 'e.g. 50000'}
+                    className={input}
+                    value={form.fixed_salary}
+                    onChange={(e) => setForm((p) => ({ ...p, fixed_salary: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Variable Salary ({form.salary_basis === 'annual' ? 'Per Year' : 'Per Month'}) — INR
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder={form.salary_basis === 'annual' ? 'e.g. 120000' : 'e.g. 10000'}
+                    className={input}
+                    value={form.variable_salary}
+                    onChange={(e) => setForm((p) => ({ ...p, variable_salary: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              {/* Statutory Deduction Toggles */}
+              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+                <span className="font-semibold text-slate-600">Deduct:</span>
+                <label className="inline-flex items-center gap-1.5 font-medium text-[#0B1224] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.deduct_pf)}
+                    onChange={(e) => setForm((p) => ({ ...p, deduct_pf: e.target.checked }))}
+                  />
+                  PF (12% of Basic, cap ₹1,800)
+                </label>
+                <label className="inline-flex items-center gap-1.5 font-medium text-[#0B1224] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.deduct_esi)}
+                    onChange={(e) => setForm((p) => ({ ...p, deduct_esi: e.target.checked }))}
+                  />
+                  ESI (0.75% if ≤ ₹21,000/mo)
+                </label>
+                <label className="inline-flex items-center gap-1.5 font-medium text-[#0B1224] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.deduct_tds)}
+                    onChange={(e) => setForm((p) => ({ ...p, deduct_tds: e.target.checked }))}
+                  />
+                  TDS
+                </label>
+                {form.deduct_tds && (
+                  <label className="inline-flex items-center gap-1.5 text-slate-600">
+                    <span>Rate %</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.5"
+                      className="w-16 rounded-lg border border-slate-200 px-2 py-1 text-xs text-[#0B1224]"
+                      value={form.tds_percent}
+                      onChange={(e) => setForm((p) => ({ ...p, tds_percent: e.target.value }))}
+                    />
+                  </label>
+                )}
+              </div>
+
+              {/* Live Auto-Calculated Preview */}
+              {(salaryPreview.fixed_monthly > 0 || salaryPreview.variable_monthly > 0) && (
+                <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                  <table className="w-full text-xs">
+                    <thead className="bg-[#071022] text-white">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-semibold">Salary Component</th>
+                        <th className="px-3 py-2 text-right font-semibold">Monthly (INR)</th>
+                        <th className="px-3 py-2 text-right font-semibold">Annual (INR)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {salaryPreview.earnings.map((row) => (
+                        <tr key={row.label}>
+                          <td className="px-3 py-1.5 text-slate-700">{row.label}</td>
+                          <td className="px-3 py-1.5 text-right font-mono">{row.monthly.toLocaleString('en-IN')}</td>
+                          <td className="px-3 py-1.5 text-right font-mono">{row.annual.toLocaleString('en-IN')}</td>
+                        </tr>
+                      ))}
+                      <tr className="bg-slate-50 font-semibold text-[#0B1224]">
+                        <td className="px-3 py-1.5">Total Fixed Salary (Gross)</td>
+                        <td className="px-3 py-1.5 text-right font-mono">{salaryPreview.fixed_monthly.toLocaleString('en-IN')}</td>
+                        <td className="px-3 py-1.5 text-right font-mono">{salaryPreview.fixed_annual.toLocaleString('en-IN')}</td>
+                      </tr>
+                      {salaryPreview.deductions.map((row) => (
+                        <tr key={row.label} className="text-rose-700 bg-rose-50/40">
+                          <td className="px-3 py-1.5">Less: {row.label}</td>
+                          <td className="px-3 py-1.5 text-right font-mono">-{row.monthly.toLocaleString('en-IN')}</td>
+                          <td className="px-3 py-1.5 text-right font-mono">-{row.annual.toLocaleString('en-IN')}</td>
+                        </tr>
+                      ))}
+                      <tr className="bg-emerald-50 font-semibold text-emerald-800">
+                        <td className="px-3 py-1.5">Net Fixed In-Hand (Est.)</td>
+                        <td className="px-3 py-1.5 text-right font-mono">{salaryPreview.net_monthly.toLocaleString('en-IN')}</td>
+                        <td className="px-3 py-1.5 text-right font-mono">{salaryPreview.net_annual.toLocaleString('en-IN')}</td>
+                      </tr>
+                      {salaryPreview.variable_monthly > 0 && (
+                        <tr>
+                          <td className="px-3 py-1.5 text-slate-700">Variable / Performance Pay</td>
+                          <td className="px-3 py-1.5 text-right font-mono">{salaryPreview.variable_monthly.toLocaleString('en-IN')}</td>
+                          <td className="px-3 py-1.5 text-right font-mono">{salaryPreview.variable_annual.toLocaleString('en-IN')}</td>
+                        </tr>
+                      )}
+                      <tr className="bg-[#0052FF]/10 font-bold text-[#0B1224]">
+                        <td className="px-3 py-2">Total Cost to Company (CTC)</td>
+                        <td className="px-3 py-2 text-right font-mono">₹{salaryPreview.total_ctc_monthly.toLocaleString('en-IN')}</td>
+                        <td className="px-3 py-2 text-right font-mono">₹{salaryPreview.total_ctc_annual.toLocaleString('en-IN')}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Internship Compensation Builder */}
+          {showInternshipSection && (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B1224]">
+                    Internship Compensation
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Specify whether this internship is Paid or Unpaid.
+                  </p>
+                </div>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, internship_type: 'paid' }))}
+                    className={`rounded-md px-3.5 py-1 cursor-pointer ${form.internship_type === 'paid' ? 'bg-emerald-600 text-white' : 'text-slate-600'}`}
+                  >
+                    Paid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, internship_type: 'unpaid', stipend_amount: '' }))}
+                    className={`rounded-md px-3.5 py-1 cursor-pointer ${form.internship_type === 'unpaid' ? 'bg-[#071022] text-white' : 'text-slate-600'}`}
+                  >
+                    Unpaid
+                  </button>
+                </div>
+              </div>
+
+              {form.internship_type === 'paid' ? (
+                <div className="max-w-xs">
+                  <label className="block text-xs font-semibold mb-1">Monthly Stipend Amount (INR) *</label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    step="1"
+                    placeholder="e.g. 10000"
+                    className={input}
+                    value={form.stipend_amount}
+                    onChange={(e) => setForm((p) => ({ ...p, stipend_amount: e.target.value }))}
+                  />
+                </div>
+              ) : (
+                <p className="text-xs text-slate-600 bg-white rounded-xl border border-slate-200 px-3.5 py-2.5">
+                  The generated PDF will state that this is an <strong>Unpaid Internship</strong> with no monetary stipend.
+                </p>
+              )}
+            </div>
+          )}
           <div><label className="block text-xs font-semibold mb-1">Opening Statement / Summary (optional)</label><textarea rows={2} className={input} value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} placeholder="Auto-generated if left blank..." /></div>
           <div><label className="block text-xs font-semibold mb-1">Editable Terms &amp; Clauses (one per line)</label><textarea rows={8} className={`${input} text-xs font-mono`} value={form.clauses_text} onChange={(e) => setForm((p) => ({ ...p, clauses_text: e.target.value }))} /></div>
           <div className="grid gap-3 sm:grid-cols-2">

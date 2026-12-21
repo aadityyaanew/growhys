@@ -225,6 +225,138 @@ export async function generateHrDocumentPdf(doc, employee) {
   }
   y -= 8;
 
+  // Compensation Breakdown Table (Salary docs) OR Internship Stipend Box
+  const comp = doc.compensation || doc.payload_json?.compensation || null;
+  if (comp && comp.kind === 'salary') {
+    const earnings = Array.isArray(comp.earnings) ? comp.earnings : [];
+    const deductions = Array.isArray(comp.deductions) ? comp.deductions : [];
+    const tableW = width - 90;
+    const colMonthlyX = 330;
+    const colAnnualX = 445;
+    const rightEdge = width - 55;
+
+    const drawMoneyRight = (text, xRight, yPos, useBold = false, color = rgb(0.05, 0.08, 0.16), size = 8.2) => {
+      const f = useBold ? bold : font;
+      const w = f.widthOfTextAtSize(text, size);
+      page.drawText(text, { x: xRight - w, y: yPos, size, font: f, color });
+    };
+
+    const estimatedHeight = 60 + (earnings.length + deductions.length + 5) * 18;
+    ensureSpace(Math.min(estimatedHeight, 220));
+
+    page.drawText('Compensation & Salary Structure (INR)', { x: 45, y, size: 10.5, font: bold, color: accent });
+    y -= 14;
+
+    // Header
+    page.drawRectangle({ x: 45, y: y - 19, width: tableW, height: 19, color: rgb(0.04, 0.07, 0.14) });
+    page.drawText('SALARY COMPONENT', { x: 54, y: y - 13, size: 7.8, font: bold, color: rgb(1, 1, 1) });
+    drawMoneyRight('MONTHLY (INR)', colMonthlyX + 75, y - 13, true, rgb(1, 1, 1), 7.8);
+    drawMoneyRight('ANNUAL (INR)', rightEdge, y - 13, true, rgb(1, 1, 1), 7.8);
+    y -= 19;
+
+    // Earnings rows
+    earnings.forEach((row, idx) => {
+      ensureSpace(20);
+      y -= 17;
+      if (idx % 2 === 1) {
+        page.drawRectangle({ x: 45, y: y - 3, width: tableW, height: 17, color: rgb(0.97, 0.98, 0.99) });
+      }
+      page.drawText(String(row.label), { x: 54, y: y + 2, size: 8, font, color: rgb(0.12, 0.17, 0.25) });
+      drawMoneyRight(Number(row.monthly || 0).toLocaleString('en-IN'), colMonthlyX + 75, y + 2, false);
+      drawMoneyRight(Number(row.annual || 0).toLocaleString('en-IN'), rightEdge, y + 2, false);
+    });
+
+    // Gross Fixed Subtotal
+    ensureSpace(22);
+    y -= 19;
+    page.drawRectangle({ x: 45, y: y - 3, width: tableW, height: 19, color: rgb(0.93, 0.95, 0.98) });
+    page.drawText('Total Fixed Salary (Gross)', { x: 54, y: y + 3, size: 8.2, font: bold, color: rgb(0.04, 0.07, 0.14) });
+    drawMoneyRight(Number(comp.fixed_monthly || 0).toLocaleString('en-IN'), colMonthlyX + 75, y + 3, true);
+    drawMoneyRight(Number(comp.fixed_annual || 0).toLocaleString('en-IN'), rightEdge, y + 3, true);
+
+    // Deductions (only shown if PF, ESI, or TDS toggled ON)
+    if (deductions.length > 0) {
+      deductions.forEach((row, idx) => {
+        ensureSpace(20);
+        y -= 17;
+        if (idx % 2 === 1) {
+          page.drawRectangle({ x: 45, y: y - 3, width: tableW, height: 17, color: rgb(0.99, 0.97, 0.97) });
+        }
+        page.drawText(`Less: ${row.label}`, { x: 54, y: y + 2, size: 8, font, color: rgb(0.55, 0.12, 0.12) });
+        drawMoneyRight(Number(row.monthly || 0).toLocaleString('en-IN'), colMonthlyX + 75, y + 2, false, rgb(0.55, 0.12, 0.12));
+        drawMoneyRight(Number(row.annual || 0).toLocaleString('en-IN'), rightEdge, y + 2, false, rgb(0.55, 0.12, 0.12));
+      });
+
+      ensureSpace(20);
+      y -= 18;
+      page.drawRectangle({ x: 45, y: y - 3, width: tableW, height: 18, color: rgb(0.98, 0.93, 0.93) });
+      page.drawText('Total Deductions', { x: 54, y: y + 2, size: 8, font: bold, color: rgb(0.55, 0.12, 0.12) });
+      drawMoneyRight(Number(comp.total_deductions_monthly || 0).toLocaleString('en-IN'), colMonthlyX + 75, y + 2, true, rgb(0.55, 0.12, 0.12));
+      drawMoneyRight(Number(comp.total_deductions_annual || 0).toLocaleString('en-IN'), rightEdge, y + 2, true, rgb(0.55, 0.12, 0.12));
+    }
+
+    // Net In-Hand Fixed
+    ensureSpace(22);
+    y -= 19;
+    page.drawRectangle({ x: 45, y: y - 3, width: tableW, height: 19, color: rgb(0.92, 0.97, 0.94) });
+    page.drawText('Net Fixed In-Hand (Estimated)', { x: 54, y: y + 3, size: 8.2, font: bold, color: rgb(0.06, 0.38, 0.22) });
+    drawMoneyRight(Number(comp.net_monthly || 0).toLocaleString('en-IN'), colMonthlyX + 75, y + 3, true, rgb(0.06, 0.38, 0.22));
+    drawMoneyRight(Number(comp.net_annual || 0).toLocaleString('en-IN'), rightEdge, y + 3, true, rgb(0.06, 0.38, 0.22));
+
+    // Variable Salary (if > 0)
+    if (Number(comp.variable_monthly || 0) > 0) {
+      ensureSpace(20);
+      y -= 17;
+      page.drawText('Variable / Performance Pay', { x: 54, y: y + 2, size: 8, font, color: rgb(0.12, 0.17, 0.25) });
+      drawMoneyRight(Number(comp.variable_monthly || 0).toLocaleString('en-IN'), colMonthlyX + 75, y + 2, false);
+      drawMoneyRight(Number(comp.variable_annual || 0).toLocaleString('en-IN'), rightEdge, y + 2, false);
+    }
+
+    // Total CTC Banner
+    ensureSpace(28);
+    y -= 23;
+    page.drawRectangle({ x: 45, y: y - 4, width: tableW, height: 22, color: accent });
+    page.drawText('TOTAL COST TO COMPANY (CTC)', { x: 54, y: y + 4, size: 8.5, font: bold, color: rgb(1, 1, 1) });
+    drawMoneyRight(formatINR(comp.total_ctc_monthly), colMonthlyX + 75, y + 4, true, rgb(1, 1, 1), 8.2);
+    drawMoneyRight(formatINR(comp.total_ctc_annual), rightEdge, y + 4, true, rgb(1, 1, 1), 8.2);
+
+    y -= 16;
+    page.drawText(`Total Annual CTC in Words: ${numberToIndianWords(comp.total_ctc_annual)}`, {
+      x: 45, y, size: 7.8, font: bold, color: rgb(0.25, 0.3, 0.38),
+    });
+    if (deductions.length === 0) {
+      y -= 11;
+      page.drawText('Note: Statutory deductions (PF / ESI / TDS) are not deducted in the above estimate.', {
+        x: 45, y, size: 7.2, font, color: rgb(0.45, 0.5, 0.58),
+      });
+    }
+    y -= 16;
+  } else if (comp && comp.kind === 'internship') {
+    ensureSpace(58);
+    const isPaid = comp.internship_type === 'paid';
+    const boxH = isPaid ? 50 : 38;
+    page.drawText('Internship Compensation Details', { x: 45, y, size: 10.5, font: bold, color: accent });
+    y -= 12;
+    page.drawRectangle({
+      x: 45,
+      y: y - boxH,
+      width: width - 90,
+      height: boxH,
+      color: rgb(0.97, 0.98, 0.99),
+      borderColor: accent,
+      borderWidth: 0.9,
+    });
+    if (isPaid) {
+      page.drawText(`Compensation Type: Paid Internship`, { x: 56, y: y - 16, size: 8.8, font: bold, color: rgb(0.06, 0.38, 0.22) });
+      page.drawText(`Monthly Stipend: ${formatINR(comp.stipend_amount)}`, { x: 290, y: y - 16, size: 9.2, font: bold, color: rgb(0.04, 0.07, 0.14) });
+      page.drawText(`In Words: ${numberToIndianWords(comp.stipend_amount)} per month`, { x: 56, y: y - 34, size: 8, font, color: rgb(0.25, 0.3, 0.38) });
+    } else {
+      page.drawText('Compensation Type: Unpaid Internship', { x: 56, y: y - 16, size: 8.8, font: bold, color: rgb(0.04, 0.07, 0.14) });
+      page.drawText('No monetary stipend is applicable for this internship opportunity.', { x: 56, y: y - 30, size: 8, font, color: rgb(0.35, 0.4, 0.48) });
+    }
+    y -= boxH + 18;
+  }
+
   // Clauses
   const clauses = Array.isArray(doc.clauses_json) ? doc.clauses_json : [];
   if (clauses.length) {

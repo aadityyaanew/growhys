@@ -3,6 +3,11 @@ import { query } from '@/lib/db';
 import { getCurrentPortalUser, hasPortalPermission } from '@/lib/portal/auth';
 import { logPortalAudit } from '@/lib/portal/audit';
 import { safeJsonParse, generateReferenceNumber } from '@/lib/utils';
+import {
+  isSalaryDocType,
+  isInternshipDocType,
+  calculateSalaryBreakdown,
+} from '@/lib/portal/salary';
 
 export async function GET(request) {
   const user = await getCurrentPortalUser();
@@ -78,9 +83,44 @@ export async function POST(request) {
       ? b.clauses
       : String(b.clauses_text || '').split('\n').map((s) => s.trim()).filter(Boolean);
 
+    let compensation = null;
+    if (isSalaryDocType(b.document_type)) {
+      const fixedVal = Number(b.fixed_salary || 0);
+      const variableVal = Number(b.variable_salary || 0);
+      if (fixedVal > 0 || variableVal > 0) {
+        compensation = {
+          kind: 'salary',
+          ...calculateSalaryBreakdown({
+            fixed_salary: fixedVal,
+            variable_salary: variableVal,
+            salary_basis: b.salary_basis === 'annual' ? 'annual' : 'monthly',
+            deduct_pf: Boolean(b.deduct_pf),
+            deduct_esi: Boolean(b.deduct_esi),
+            deduct_tds: Boolean(b.deduct_tds),
+            tds_percent: b.tds_percent !== undefined ? Number(b.tds_percent) : 10,
+          }),
+        };
+      }
+    } else if (isInternshipDocType(b.document_type)) {
+      const internshipType = b.internship_type === 'paid' ? 'paid' : 'unpaid';
+      const stipendAmount = internshipType === 'paid' ? Math.max(0, Number(b.stipend_amount || 0)) : 0;
+      if (internshipType === 'paid' && stipendAmount <= 0) {
+        return NextResponse.json(
+          { error: 'Please enter a valid monthly stipend amount for a paid internship.' },
+          { status: 400 }
+        );
+      }
+      compensation = {
+        kind: 'internship',
+        internship_type: internshipType,
+        stipend_amount: stipendAmount,
+      };
+    }
+
     const payloadWithSignature = {
       ...emp,
       signature_url: signatureUrl,
+      ...(compensation ? { compensation } : {}),
     };
 
     const res = await query(

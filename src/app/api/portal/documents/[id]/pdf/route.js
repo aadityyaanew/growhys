@@ -21,6 +21,7 @@ export async function GET(_request, { params }) {
         clauses_json: safeJsonParse(doc.clauses_json, []),
         payload_json: parsedPayload,
         signature_url: parsedPayload?.signature_url || '',
+        compensation: parsedPayload?.compensation || null,
       },
       emp || parsedPayload
     );
