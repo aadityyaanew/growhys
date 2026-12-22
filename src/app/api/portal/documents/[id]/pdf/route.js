@@ -4,13 +4,14 @@ import { getCurrentPortalUser, hasPortalPermission } from '@/lib/portal/auth';
 import { generateHrDocumentPdf } from '@/lib/portal/pdf';
 import { safeJsonParse } from '@/lib/utils';
 
-export async function GET(_request, { params }) {
+export async function GET(request, { params }) {
   const user = await getCurrentPortalUser();
   if (!user || !hasPortalPermission(user, 'documents')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   try {
     const { id } = await params;
+    const isInline = new URL(request.url).searchParams.get('inline') === '1';
     const [doc] = await query('SELECT * FROM portal_hr_documents WHERE id = ?', [Number(id)]);
     if (!doc) return NextResponse.json({ error: 'Document not found' }, { status: 404 });
     const [emp] = await query('SELECT * FROM portal_employees WHERE id = ?', [doc.employee_id]);
@@ -29,7 +30,7 @@ export async function GET(_request, { params }) {
     return new NextResponse(Buffer.from(pdfBytes), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${doc.document_number}.pdf"`,
+        'Content-Disposition': `${isInline ? 'inline' : 'attachment'}; filename="${doc.document_number}.pdf"`,
       },
     });
   } catch (err) {

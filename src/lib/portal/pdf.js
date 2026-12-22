@@ -396,18 +396,19 @@ export async function generateHrDocumentPdf(doc, employee) {
   const sigImg = await tryEmbedImageFromUrl(pdfDoc, sigUrl);
 
   y -= 28;
-  ensureSpace(95);
-  page.drawText('For Growhys Innovations Private Limited', { x: 45, y, size: 9.5, font: bold, color: rgb(0.04, 0.07, 0.14) });
-  y -= 42;
+  ensureSpace(120);
+  const headingY = y;
+  page.drawText('For Growhys Innovations Private Limited', { x: 45, y: headingY, size: 9.5, font: bold, color: rgb(0.04, 0.07, 0.14) });
+  y = headingY - 68;
   if (sigImg) {
-    const sDims = sigImg.scaleToFit(140, 34);
-    page.drawImage(sigImg, { x: 45, y: y + 12, width: sDims.width, height: sDims.height });
+    const sDims = sigImg.scaleToFit(140, 42);
+    page.drawImage(sigImg, { x: 45, y: y + 14, width: sDims.width, height: sDims.height });
   }
   page.drawLine({ start: { x: 45, y: y + 10 }, end: { x: 205, y: y + 10 }, thickness: 0.7, color: rgb(0.5, 0.55, 0.62) });
   page.drawText(doc.signatory_name || LEGAL_EMPLOYER.signatory, { x: 45, y: y - 4, size: 9.5, font: bold, color: rgb(0.04, 0.07, 0.14) });
   page.drawText(doc.signatory_designation || LEGAL_EMPLOYER.signatory_designation, { x: 45, y: y - 16, size: 8.5, font, color: rgb(0.35, 0.4, 0.48) });
 
-  page.drawText('Employee Acceptance', { x: width - 190, y: y + 42, size: 9.5, font: bold, color: rgb(0.04, 0.07, 0.14) });
+  page.drawText('Employee Acceptance', { x: width - 190, y: headingY, size: 9.5, font: bold, color: rgb(0.04, 0.07, 0.14) });
   page.drawLine({ start: { x: width - 190, y: y + 10 }, end: { x: width - 45, y: y + 10 }, thickness: 0.7, color: rgb(0.5, 0.55, 0.62) });
   page.drawText('Signature & Date', { x: width - 190, y: y - 4, size: 8, font, color: rgb(0.4, 0.45, 0.52) });
 
@@ -737,11 +738,11 @@ export async function generateInvoicePdf(inv) {
   // Authorized Signatory Signature Image
   const sigImg = await tryEmbedImageFromUrl(pdfDoc, meta.signature_url || '');
   const sigX = width - 205;
-  const sigBaseY = Math.max(76, afterY - 56);
-  page.drawText('For Growhys Innovations Pvt. Ltd.', { x: sigX, y: sigBaseY + 38, size: 8, font: bold, color: rgb(0.04, 0.07, 0.14) });
+  const sigBaseY = Math.max(76, afterY - 64);
+  page.drawText('For Growhys Innovations Pvt. Ltd.', { x: sigX, y: sigBaseY + 52, size: 8, font: bold, color: rgb(0.04, 0.07, 0.14) });
   if (sigImg) {
-    const sDims = sigImg.scaleToFit(125, 30);
-    page.drawImage(sigImg, { x: sigX, y: sigBaseY + 8, width: sDims.width, height: sDims.height });
+    const sDims = sigImg.scaleToFit(125, 34);
+    page.drawImage(sigImg, { x: sigX, y: sigBaseY + 10, width: sDims.width, height: sDims.height });
   }
   page.drawLine({ start: { x: sigX, y: sigBaseY + 6 }, end: { x: width - 45, y: sigBaseY + 6 }, thickness: 0.7, color: rgb(0.5, 0.55, 0.62) });
   page.drawText(meta.signatory_name || LEGAL_EMPLOYER.signatory, { x: sigX, y: sigBaseY - 6, size: 8, font: bold, color: rgb(0.04, 0.07, 0.14) });

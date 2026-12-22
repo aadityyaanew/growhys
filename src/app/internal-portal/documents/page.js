@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FilePlus2, Download, Upload, AlertCircle, CheckCircle2, Loader2, Trash2, Mail, Send } from 'lucide-react';
+import { FilePlus2, Download, Eye, Upload, AlertCircle, CheckCircle2, Loader2, Trash2, Mail, Send } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import Modal from '@/components/ui/Modal';
 import {
@@ -100,7 +100,7 @@ export default function HrDocumentsPage() {
     custom_remarks: '',
     signatory_name: 'Sanjeev Kumar',
     signatory_designation: 'Managing Director',
-    signature_url: '',
+    signature_url: '/images/sign.png',
     save_signature_default: true,
     // Compensation (Offer, Appointment, Promotion, Salary Revision)
     salary_basis: 'monthly',
@@ -151,7 +151,7 @@ export default function HrDocumentsPage() {
         ...p,
         signatory_name: tRes.settings.signatory_name || p.signatory_name,
         signatory_designation: tRes.settings.signatory_designation || p.signatory_designation,
-        signature_url: p.signature_url || tRes.settings.signatory_signature_url || '',
+        signature_url: tRes.settings.signatory_signature_url || p.signature_url || '/images/sign.png',
       }));
     }
   }
@@ -205,7 +205,7 @@ export default function HrDocumentsPage() {
       const emp = employees.find((x) => String(x.id) === String(form.employee_id));
       setOpen(false);
       await load();
-      if (isSuperAdmin && created?.id) {
+      if (created?.id) {
         setLastCreatedDoc({
           id: created.id,
           document_number: created.document_number,
@@ -234,7 +234,7 @@ export default function HrDocumentsPage() {
         </button>
       </div>
 
-      {lastCreatedDoc && isSuperAdmin && (
+      {lastCreatedDoc && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -242,14 +242,30 @@ export default function HrDocumentsPage() {
               <strong>{lastCreatedDoc.document_type}</strong> (<span className="font-mono text-xs">{lastCreatedDoc.document_number}</span>) created for <strong>{lastCreatedDoc.full_name}</strong>.
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openSendModal(lastCreatedDoc)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0052FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0041CC] cursor-pointer"
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/api/portal/documents/${lastCreatedDoc.id}/pdf?inline=1`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
             >
-              <Mail className="h-3.5 w-3.5" /> Send to Employee Email
-            </button>
+              <Eye className="h-3.5 w-3.5" /> View PDF
+            </a>
+            <a
+              href={`/api/portal/documents/${lastCreatedDoc.id}/pdf`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#071022] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B1936]"
+            >
+              <Download className="h-3.5 w-3.5" /> Download
+            </a>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => openSendModal(lastCreatedDoc)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0052FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0041CC] cursor-pointer"
+              >
+                <Mail className="h-3.5 w-3.5" /> Send to Employee Email
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setLastCreatedDoc(null)}
@@ -283,6 +299,15 @@ export default function HrDocumentsPage() {
                 <td className="px-4 py-3 text-xs text-slate-500">{formatDate(d.issue_date)}</td>
                 <td className="px-4 py-3 text-right">
                   <div className="inline-flex items-center gap-1.5">
+                    <a
+                      href={`/api/portal/documents/${d.id}/pdf?inline=1`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="View PDF"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1224] hover:bg-slate-50"
+                    >
+                      <Eye className="h-3.5 w-3.5" /> View
+                    </a>
                     <a href={`/api/portal/documents/${d.id}/pdf`} className="inline-flex items-center gap-1.5 rounded-lg bg-[#071022] px-3 py-1.5 text-xs font-semibold text-white">
                       <Download className="h-3.5 w-3.5" /> PDF
                     </a>

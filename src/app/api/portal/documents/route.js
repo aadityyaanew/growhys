@@ -62,7 +62,7 @@ export async function POST(request) {
       const [sigSetting] = await query(
         "SELECT setting_value FROM portal_settings WHERE setting_key = 'signatory_signature_url' LIMIT 1"
       );
-      signatureUrl = String(sigSetting?.setting_value || '').trim();
+      signatureUrl = String(sigSetting?.setting_value || '').trim() || '/images/sign.png';
     }
     if (!signatureUrl) {
       return NextResponse.json(
