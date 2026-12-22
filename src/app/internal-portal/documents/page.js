@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FilePlus2, Download, Upload, AlertCircle, CheckCircle2, Loader2, Trash2 } from 'lucide-react';
+import { FilePlus2, Download, Upload, AlertCircle, CheckCircle2, Loader2, Trash2, Mail, Send } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import Modal from '@/components/ui/Modal';
 import {
@@ -34,6 +34,48 @@ export default function HrDocumentsPage() {
   const [uploadingSig, setUploadingSig] = useState(false);
   const [error, setError] = useState('');
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [sendDoc, setSendDoc] = useState(null);
+  const [sendTo, setSendTo] = useState('');
+  const [sendMessage, setSendMessage] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const [sendSuccess, setSendSuccess] = useState('');
+  const [lastCreatedDoc, setLastCreatedDoc] = useState(null);
+
+  function openSendModal(doc) {
+    const defaultEmail = doc.personal_email || doc.official_email || '';
+    setSendDoc(doc);
+    setSendTo(defaultEmail);
+    setSendMessage('');
+    setSendError('');
+    setSendSuccess('');
+  }
+
+  async function handleSendEmail(e) {
+    e.preventDefault();
+    if (!sendDoc) return;
+    setSendError('');
+    setSendSuccess('');
+    setSendingEmail(true);
+    try {
+      const res = await fetch(`/api/portal/documents/${sendDoc.id}/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: sendTo.trim(), message: sendMessage.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSendError(data.error || 'Failed to send email.');
+      } else {
+        setSendSuccess(`Sent ${sendDoc.document_number}.pdf to ${data.to}`);
+        setLastCreatedDoc(null);
+      }
+    } catch {
+      setSendError('Unable to reach server while sending email.');
+    } finally {
+      setSendingEmail(false);
+    }
+  }
 
   useEffect(() => {
     fetch('/api/portal/auth/me')
@@ -158,7 +200,23 @@ export default function HrDocumentsPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form),
     });
-    if (res.ok) { setOpen(false); load(); }
+    if (res.ok) {
+      const created = await res.json();
+      const emp = employees.find((x) => String(x.id) === String(form.employee_id));
+      setOpen(false);
+      await load();
+      if (isSuperAdmin && created?.id) {
+        setLastCreatedDoc({
+          id: created.id,
+          document_number: created.document_number,
+          document_type: form.document_type,
+          assigned_brand: form.assigned_brand,
+          full_name: emp?.full_name || 'Employee',
+          personal_email: emp?.personal_email || '',
+          official_email: emp?.official_email || '',
+        });
+      }
+    }
     else { const d = await res.json(); setError(d.error || 'Error generating document'); }
   }
 
@@ -169,12 +227,39 @@ export default function HrDocumentsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-[#0B1224]">Employee Documents</h1>
-          <p className="mt-1 text-sm text-slate-500">Auto-generate LOI, Offer, Appointment, Experience, Relieving &amp; Internship PDFs with brand letterhead.</p>
+          <p className="mt-1 text-sm text-slate-500">Auto-generate LOI, Offer, Appointment, Experience, Relieving &amp; Internship PDFs with organization letterhead.</p>
         </div>
         <button onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#071022] px-4 py-2.5 text-sm font-semibold text-white cursor-pointer">
           <FilePlus2 className="h-4 w-4" /> Generate Document
         </button>
       </div>
+
+      {lastCreatedDoc && isSuperAdmin && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+            <span>
+              <strong>{lastCreatedDoc.document_type}</strong> (<span className="font-mono text-xs">{lastCreatedDoc.document_number}</span>) created for <strong>{lastCreatedDoc.full_name}</strong>.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openSendModal(lastCreatedDoc)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0052FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0041CC] cursor-pointer"
+            >
+              <Mail className="h-3.5 w-3.5" /> Send to Employee Email
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastCreatedDoc(null)}
+              className="rounded-lg px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="rounded-2xl border border-slate-200 bg-white overflow-x-auto shadow-xs">
         <table className="w-full text-sm text-left">
@@ -202,7 +287,17 @@ export default function HrDocumentsPage() {
                       <Download className="h-3.5 w-3.5" /> PDF
                     </a>
                     {isSuperAdmin && (
-                      <button type="button" onClick={() => removeDoc(d)} title="Delete document" className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openSendModal(d)}
+                          title="Send PDF to employee email"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#0052FF] hover:bg-blue-100 cursor-pointer"
+                        >
+                          <Mail className="h-3.5 w-3.5" /> Send
+                        </button>
+                        <button type="button" onClick={() => removeDoc(d)} title="Delete document" className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
+                      </>
                     )}
                   </div>
                 </td>
@@ -245,7 +340,7 @@ export default function HrDocumentsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Brand Letterhead</label>
+              <label className="block text-xs font-semibold mb-1">Organization Letterhead</label>
               <select className={input} value={form.assigned_brand} onChange={(e) => setForm((p) => ({ ...p, assigned_brand: e.target.value }))}>
                 {PORTAL_BRANDS.map((b) => <option key={b.value} value={b.value}>{b.value}</option>)}
               </select>
@@ -589,6 +684,104 @@ export default function HrDocumentsPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(sendDoc)}
+        onClose={() => { if (!sendingEmail) { setSendDoc(null); setSendError(''); setSendSuccess(''); } }}
+        title="Send Document via Email"
+        maxWidth="max-w-lg"
+      >
+        {sendDoc && (
+          <form onSubmit={handleSendEmail} className="space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 space-y-0.5">
+              <div className="font-semibold text-[#0B1224]">{sendDoc.document_type}</div>
+              <div>
+                {sendDoc.full_name} &middot; <span className="font-mono text-[#0052FF]">{sendDoc.document_number}.pdf</span>
+              </div>
+            </div>
+
+            {sendError && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{sendError}</span>
+              </div>
+            )}
+
+            {sendSuccess && (
+              <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{sendSuccess}</span>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">Recipient Email *</label>
+              <input
+                type="email"
+                required
+                className={input}
+                placeholder="employee@example.com"
+                value={sendTo}
+                onChange={(e) => setSendTo(e.target.value)}
+              />
+              {(sendDoc.personal_email || sendDoc.official_email) && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {sendDoc.personal_email && (
+                    <button
+                      type="button"
+                      onClick={() => setSendTo(sendDoc.personal_email)}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer ${sendTo === sendDoc.personal_email ? 'border-[#0052FF] bg-blue-50 text-[#0052FF]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                    >
+                      Personal: {sendDoc.personal_email}
+                    </button>
+                  )}
+                  {sendDoc.official_email && (
+                    <button
+                      type="button"
+                      onClick={() => setSendTo(sendDoc.official_email)}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer ${sendTo === sendDoc.official_email ? 'border-[#0052FF] bg-blue-50 text-[#0052FF]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                    >
+                      Official: {sendDoc.official_email}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">Optional Message</label>
+              <textarea
+                rows={3}
+                className={input}
+                placeholder="Add a brief note to include in the email body (e.g., joining instructions or deadline to sign)..."
+                value={sendMessage}
+                onChange={(e) => setSendMessage(e.target.value)}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setSendDoc(null); setSendError(''); setSendSuccess(''); }}
+                disabled={sendingEmail}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {sendSuccess ? 'Close' : 'Cancel'}
+              </button>
+              {!sendSuccess && (
+                <button
+                  type="submit"
+                  disabled={sendingEmail || !sendTo.trim()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0052FF] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0041CC] disabled:opacity-50 cursor-pointer"
+                >
+                  {sendingEmail ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {sendingEmail ? 'Sending...' : 'Send Email with PDF'}
+                </button>
+              )}
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

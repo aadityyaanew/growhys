@@ -1,31 +1,111 @@
-import { Resend } from 'resend';
+import nodemailer from 'nodemailer';
 
-function getResendClient() {
-  if (!process.env.RESEND_API_KEY) return null;
-  return new Resend(process.env.RESEND_API_KEY);
+let cachedTransporter = null;
+
+function getTransporter() {
+  const host = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!host || !user || !pass) return null;
+
+  const port = Number(process.env.SMTP_PORT) || 465;
+  const secure = process.env.SMTP_SECURE
+    ? process.env.SMTP_SECURE === 'true'
+    : port === 465;
+
+  if (!cachedTransporter) {
+    cachedTransporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      auth: { user, pass },
+    });
+  }
+  return cachedTransporter;
 }
 
-const FROM_EMAIL = () => process.env.RESEND_FROM_EMAIL || 'Growhys Innovations <noreply@growhys.in>';
+const FROM_EMAIL = () =>
+  process.env.SMTP_FROM_EMAIL ||
+  (process.env.SMTP_USER
+    ? `Growhys Innovations <${process.env.SMTP_USER}>`
+    : 'Growhys Innovations <info@growhysinnovations.com>');
 const ADMIN_EMAIL = () => process.env.ADMIN_NOTIFICATION_EMAIL || 'info@growhysinnovations.com';
 
-async function sendEmail({ to, subject, html }) {
-  const resend = getResendClient();
-  if (!resend) {
-    console.info(`[EMAIL SKIPPED - No RESEND_API_KEY] To: ${to} | Subject: ${subject}`);
+export async function sendEmail({ to, subject, html, replyTo, attachments }) {
+  const transporter = getTransporter();
+  if (!transporter) {
+    console.info(`[EMAIL SKIPPED - SMTP not configured] To: ${to} | Subject: ${subject}`);
     return { skipped: true };
   }
   try {
-    const data = await resend.emails.send({
+    const data = await transporter.sendMail({
       from: FROM_EMAIL(),
-      to: Array.isArray(to) ? to : [to],
+      to: Array.isArray(to) ? to.join(', ') : to,
       subject,
       html,
+      ...(replyTo ? { replyTo } : {}),
+      ...(Array.isArray(attachments) && attachments.length ? { attachments } : {}),
     });
-    return { success: true, data };
+    return { success: true, messageId: data.messageId };
   } catch (err) {
     console.error('[EMAIL ERROR]', err?.message || err);
     return { success: false, error: err?.message };
   }
+}
+
+export async function sendHrDocumentEmail({
+  to,
+  employeeName,
+  documentType,
+  documentNumber,
+  assignedBrand,
+  issueDate,
+  pdfBuffer,
+  customMessage,
+}) {
+  const brand = assignedBrand || 'Growhys Innovations Private Limited';
+  const noteBlock = customMessage
+    ? `<div style="margin:16px 0;padding:12px 14px;background:#F8FAFC;border-left:3px solid #0052FF;border-radius:4px;font-size:13px;line-height:1.6;color:#334155;">${String(customMessage).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>')}</div>`
+    : '';
+
+  const html = `
+    <div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;color:#0F172A;">
+      <div style="background:linear-gradient(90deg,#0052FF,#6D28D9,#E11D8F,#FF6B00);height:4px;border-radius:4px 4px 0 0;"></div>
+      <div style="padding:28px;border:1px solid #E2E8F0;border-top:none;border-radius:0 0 8px 8px;">
+        <h2 style="margin:0 0 10px;">${documentType}</h2>
+        <p style="font-size:14px;line-height:1.6;color:#334155;">Dear ${employeeName},</p>
+        <p style="font-size:14px;line-height:1.6;color:#334155;">
+          Please find attached your <strong>${documentType}</strong> from <strong>${brand}</strong>.
+        </p>
+        <div style="margin:18px 0;padding:14px 16px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;font-size:13px;">
+          <div style="color:#64748B;">Document Reference: <strong style="color:#0052FF;font-family:monospace;">${documentNumber}</strong></div>
+          ${issueDate ? `<div style="color:#64748B;margin-top:4px;">Issue Date: <strong style="color:#0F172A;">${issueDate}</strong></div>` : ''}
+        </div>
+        ${noteBlock}
+        <p style="font-size:13px;line-height:1.6;color:#475569;">
+          Please review the attached PDF carefully and reply to this email if you have any questions.
+        </p>
+        <p style="font-size:13px;color:#64748B;margin-top:24px;">
+          Warm regards,<br/>
+          <strong>Growhys Innovations Private Limited</strong><br/>
+          info@growhysinnovations.com | +91 8076480188
+        </p>
+      </div>
+    </div>
+  `;
+
+  return sendEmail({
+    to,
+    subject: `${documentType} — ${brand} | Ref: ${documentNumber}`,
+    html,
+    attachments: [
+      {
+        filename: `${documentNumber}.pdf`,
+        content: pdfBuffer,
+        contentType: 'application/pdf',
+      },
+    ],
+  });
 }
 
 export async function sendWhatsAppNotification(message) {

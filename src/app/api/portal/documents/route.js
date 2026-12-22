@@ -27,7 +27,7 @@ export async function GET(request) {
     if (brand && brand !== 'all') { cond.push('d.assigned_brand = ?'); params.push(brand); }
 
     const rows = await query(
-      `SELECT d.*, e.employee_code, e.full_name, e.designation, e.department
+      `SELECT d.*, e.employee_code, e.full_name, e.designation, e.department, e.personal_email, e.official_email
        FROM portal_hr_documents d
        JOIN portal_employees e ON e.id = d.employee_id
        WHERE ${cond.join(' AND ')}
